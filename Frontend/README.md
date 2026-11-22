@@ -1,78 +1,44 @@
-# React + TypeScript + Vite
+# Oficina Pro - Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Aplicacao React, TypeScript e Vite. O guia completo de banco, backend, autenticacao, instalacao, uso e demonstracao esta no [README principal](../README.md).
 
-Currently, two official plugins are available:
+## Executar localmente
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Requer Node.js 20.19+ ou 22.12+ e npm. Configure a API e o Supabase:
 
-## React Compiler
-
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
-
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+Copy-Item .env.example .env.local
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Edite `Frontend/.env.local` com `VITE_API_URL`, `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. Use apenas a chave publica anon no frontend; nunca coloque a service-role key em variaveis `VITE_*`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Instale dependencias e inicie:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+npm install
+npm run dev
 ```
+
+O endereco local normalmente e `http://localhost:5173`. A origem deve estar permitida em `CORS_ORIGINS` no backend.
+
+## Scripts
+
+```powershell
+npm run lint
+npm run build
+npm run preview
+```
+
+O build executa a verificacao TypeScript e gera a aplicacao em `dist/`. O preview serve esse build localmente; ele nao substitui a configuracao de implantacao.
+
+## Organizacao
+
+- `src/pages/`: Dashboard, Clientes, Veiculos, Ordens de Servico, Calendario, Financeiro e aprovacao publica de orcamento.
+- `src/components/`: campos, listagem, navegacao, layout, selecao pesquisavel, paginacao e apresentacao de status reutilizaveis.
+- `src/services/api.ts`: funcoes HTTP, token de sessao e tratamento uniforme das respostas da API.
+- `src/auth/`: contexto, provider e hook da sessao Supabase Auth.
+- `src/types.ts` e `src/utils/status.ts`: tipos do frontend e rotulos legiveis dos status.
+- `src/data/veiculosBrasil.ts`: catalogo de marcas e modelos usado pelo cadastro de veiculos.
+- `src/App.tsx`: rotas protegidas e rota publica para aprovacao de orcamento.
+
+As previsoes do calendario sao persistidas na OS; os lancamentos do Financeiro nao representam controle de estoque. As listas longas apresentam ate 20 registros por pagina no navegador.

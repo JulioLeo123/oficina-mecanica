@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import StatusBadge from '../components/StatusBadge';
 import { getClientes, getOrdensServico, getVeiculos } from '../services/api';
+import { supabase } from '../services/supabase';
 import type { Cliente, OrdemServico, Veiculo } from '../types';
 
 interface DashboardState {
@@ -19,26 +20,52 @@ export default function Dashboard() {
   const [data, setData] = useState(initialState);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [updatesAvailable, setUpdatesAvailable] = useState(false);
 
   useEffect(() => {
-    async function loadDashboard() {
+    let active = true;
+    let refreshTimer = 0;
+    async function loadDashboard(initialLoad = false) {
       try {
-        setLoading(true);
+        if (initialLoad) setLoading(true);
         const [clientes, veiculos, ordens] = await Promise.all([
           getClientes(),
           getVeiculos(),
           getOrdensServico(),
         ]);
+        if (!active) return;
         setData({ clientes, veiculos, ordens });
         setError('');
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Erro ao carregar dashboard.');
+        if (active) setError(err instanceof Error ? err.message : 'Erro ao carregar dashboard.');
       } finally {
-        setLoading(false);
+        if (active && initialLoad) setLoading(false);
       }
     }
 
-    void Promise.resolve().then(loadDashboard);
+    function scheduleRefresh() {
+      window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => { void loadDashboard(); }, 300);
+    }
+
+    void loadDashboard(true);
+    const channel = supabase?.channel('dashboard-operational-updates')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'clientes' }, scheduleRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'veiculos' }, scheduleRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ordens_servico' }, scheduleRefresh)
+      .subscribe((status) => {
+        if (active) setUpdatesAvailable(status === 'SUBSCRIBED');
+      });
+    const fallbackInterval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadDashboard();
+    }, 15000);
+
+    return () => {
+      active = false;
+      window.clearTimeout(refreshTimer);
+      window.clearInterval(fallbackInterval);
+      if (channel) void supabase?.removeChannel(channel);
+    };
   }, []);
 
   const abertas = data.ordens.filter((ordem) => ordem.status === 'aberta').length;
@@ -52,7 +79,7 @@ export default function Dashboard() {
       <section className="page-header">
         <p className="eyebrow">Painel interno</p>
         <h1>Dashboard da oficina</h1>
-        <p>Acompanhe o volume de clientes, veiculos e ordens de servico em aberto.</p>
+        <p>Acompanhe o volume de clientes, veiculos e ordens de servico em aberto. Atualizacao {updatesAvailable ? 'em tempo real' : 'automatica a cada 15 segundos'}.</p>
       </section>
 
       {error && <div className="feedback error">{error}</div>}

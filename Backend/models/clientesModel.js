@@ -2,7 +2,7 @@ const { createClientesDao } = require('../dao/clientesDao');
 const {
   assertObject,
   requiredText,
-  optionalText,
+  optionalEmail,
   validateId,
   requireFound,
 } = require('./validation');
@@ -23,7 +23,7 @@ function dadosCliente(input) {
   return {
     nome: requiredText(body.nome, 'nome'),
     telefone: requiredText(body.telefone, 'telefone'),
-    email: optionalText(body.email, 'email'),
+    email: optionalEmail(body.email),
   };
 }
 

@@ -1,361 +1,206 @@
-# Oficina Mecânica - Sistema de Gestão
+# Oficina Pro
 
-Sistema web para gestão de uma oficina mecânica, desenvolvido como entrega acadêmica com foco em cadastro de clientes, veículos e ordens de serviço. A aplicação possui frontend moderno em React e backend REST em Node.js, com persistência em Supabase/PostgreSQL.
-
-## Visão Geral
-
-O projeto organiza o fluxo básico de atendimento de uma oficina:
-
-- Cadastro de clientes.
-- Cadastro de veículos vinculados aos clientes.
-- Abertura de ordens de serviço.
-- Acompanhamento das ordens por status.
-- Dashboard com resumo operacional.
-- Interface responsiva para uso em desktop, tablet e celular.
-
-## Tecnologias
-
-**Frontend**
-
-- React
-- TypeScript
-- Vite
-- React Router
-- CSS puro com variáveis de tema
-
-**Backend**
-
-- Node.js
-- Express
-- Supabase JS
-- PostgreSQL via Supabase
+Sistema web para organizar clientes, veiculos, ordens de servico, agenda e financeiro de uma oficina. O frontend React/TypeScript conversa com uma API REST Node.js/Express; os dados ficam em PostgreSQL via Supabase.
 
 ## Funcionalidades
 
-### Dashboard
+- Dashboard com indicadores operacionais e atualizacao por Realtime, com polling de 15 segundos como alternativa.
+- CRUD de clientes e veiculos; e-mail do cliente opcional e pesquisa de cliente sem diferenciar caixa ou acentos.
+- Ordens de servico com validacao do vinculo cliente-veiculo, catalogo de pacotes demonstrativos, previsao de datas e duracao, Kanban e historico de finalizadas.
+- Link temporario para o cliente consultar, aprovar ou recusar um orcamento. O link expira em sete dias e so pode ser usado uma vez.
+- Calendario mensal ligado as previsoes das OS, filtros, atualizacao de status/data e previsao meteorologica opcional.
+- Financeiro para custos de conserto, mao de obra, valores cobrados e lancamentos avulsos. **O sistema nao controla estoque.**
+- Listas paginadas em lotes de ate 20 registros.
+- Swagger UI para explorar a API.
 
-Tela inicial com indicadores rápidos da oficina:
+## Requisitos
 
-- Total de clientes.
-- Total de veículos.
-- Ordens abertas.
-- Ordens em andamento.
-- Lista das últimas ordens de serviço.
+- Node.js 20.19+ ou 22.12+ e npm (exigencia do Vite 8).
+- Projeto Supabase com Auth habilitado e banco PostgreSQL.
+- Chave OpenWeather para habilitar a previsao do tempo (opcional; sem ela, o endpoint informa que a configuracao esta ausente).
 
-### Clientes
+## Configuracao
 
-Permite cadastrar e listar clientes com:
+### 1. Banco Supabase
 
-- Nome.
-- Telefone.
-- E-mail opcional.
+1. Crie um projeto Supabase e abra o SQL Editor.
+2. Execute o conteudo completo de [`Backend/schema.sql`](Backend/schema.sql). O script cria/atualiza as tabelas, indices, triggers, politicas RLS e colunas de migracao. Ele pode ser reaplicado.
+3. O script mantem uma constraint `NOT VALID` para o relacionamento OS-veiculo-cliente: novos registros ja sao verificados, mas linhas antigas divergentes podem permanecer. Antes de validar a constraint, procure inconsistencias:
 
-### Veículos
+   ```sql
+   select os.id, os.cliente_id, os.veiculo_id, v.cliente_id as cliente_do_veiculo
+   from ordens_servico os
+   join veiculos v on v.id = os.veiculo_id
+   where os.cliente_id <> v.cliente_id;
+   ```
 
-Permite cadastrar veículos vinculados a clientes:
+   Corrija os registros encontrados antes de validar essa constraint no Supabase.
+4. No Supabase Auth, crie manualmente os usuarios internos da oficina. Nao ha cadastro publico de usuarios.
+5. Os pacotes inseridos pelo schema sao exemplos editaveis, nao uma tabela oficial de precos.
 
-- Cliente responsável.
-- Placa.
-- Marca.
-- Modelo.
-- Ano opcional.
+As politicas RLS permitem acesso a todos os usuarios autenticados, pois o projeto considera uma unica oficina. O backend usa a chave service-role, que ignora RLS, e valida o JWT do Supabase em cada rota de negocio. Nao exponha nem coloque essa chave no frontend.
 
-### Ordens de Serviço
+### 2. Backend
 
-Permite abrir e acompanhar ordens de serviço com:
+Em um terminal:
 
-- Cliente.
-- Veículo.
-- Descrição inicial.
-- Status da OS.
-- Kanban simples por status.
-
-Status disponíveis:
-
-- Aberta
-- Diagnóstico
-- Orçamento pendente
-- Aprovada
-- Não aprovada
-- Em execução
-- Finalizada
-
-## Estrutura do Projeto
-
-```text
-Oficina_Mecanica/
-  Backend/
-    server.js
-    schema.sql
-    package.json
-    .env.example
-
-  Frontend/
-    src/
-      components/
-      pages/
-      services/
-      styles/
-      utils/
-      App.tsx
-      main.tsx
-    package.json
-```
-
-## Como Rodar o Projeto
-
-### 1. Clonar o repositório
-
-```bash
-git clone https://github.com/JulioLeo123/oficina-mecanica.git
-cd oficina-mecanica
-```
-
-### 2. Configurar o backend
-
-Entre na pasta do backend:
-
-```bash
+```powershell
 cd Backend
 npm install
+Copy-Item .env.example .env
 ```
 
-Crie um arquivo `.env` com base no `.env.example`:
+Edite `Backend/.env`:
 
 ```env
 SUPABASE_URL=https://seu-projeto.supabase.co
-SUPABASE_KEY=sua-chave-supabase
+SUPABASE_SERVICE_ROLE_KEY=sua-chave-service-role
+OPENWEATHER_API_KEY=sua-chave-openweather
+OPENWEATHER_CITY=Sao Bento do Sul,SC,BR
+CORS_ORIGINS=http://localhost:5173
 PORT=3001
 ```
 
-Execute a API:
+`SUPABASE_SERVICE_ROLE_KEY` e `OPENWEATHER_API_KEY` sao segredos somente do backend. Se nao configurar a chave de clima, o restante do sistema funciona, mas a previsao da agenda mostrara um erro explicito. Para trocar a porta do Vite, atualize `CORS_ORIGINS` com a origem local usada.
 
-```bash
+Inicie a API:
+
+```powershell
 npm run dev
 ```
 
-A API ficará disponível em:
+Para executar sem reinicio automatico, use `npm start`.
 
-```text
-http://localhost:3001/api
-```
+### 3. Frontend
 
-### 3. Configurar o frontend
+Em outro terminal:
 
-Em outro terminal, entre na pasta do frontend:
-
-```bash
+```powershell
 cd Frontend
 npm install
+Copy-Item .env.example .env.local
+```
+
+Edite `Frontend/.env.local` com a URL e a chave **publica anon** do Supabase:
+
+```env
+VITE_API_URL=http://localhost:3001/api
+VITE_SUPABASE_URL=https://seu-projeto.supabase.co
+VITE_SUPABASE_ANON_KEY=sua-chave-publica-anon
+```
+
+Somente a chave publica anon pode ser usada no frontend. Reinicie o Vite depois de mudar variaveis e inicie:
+
+```powershell
 npm run dev
 ```
 
-O frontend ficará disponível em:
+O endereco local e normalmente `http://localhost:5173`. A porta que o Vite informar no terminal deve estar permitida em `CORS_ORIGINS`.
 
-```text
-http://localhost:5173
-```
+## Enderecos locais
 
-Se a porta `5173` estiver ocupada, o Vite abrirá automaticamente outra porta.
-
-## Rotas da API
-
-| Método | Rota | Descrição |
+| Servico | Endereco | Observacao |
 | --- | --- | --- |
-| `GET` | `/api/health` | Verifica se a API está online |
-| `GET` | `/api/clientes` | Lista clientes |
-| `GET` | `/api/clientes/:id` | Busca um cliente pelo UUID |
-| `POST` | `/api/clientes` | Cria um cliente |
-| `PUT` | `/api/clientes/:id` | Atualiza os dados de um cliente |
-| `DELETE` | `/api/clientes/:id` | Remove um cliente |
-| `GET` | `/api/veiculos` | Lista veículos |
-| `GET` | `/api/veiculos?cliente_id=UUID` | Lista veículos de um cliente |
-| `GET` | `/api/veiculos/:id` | Busca um veículo pelo UUID |
-| `POST` | `/api/veiculos` | Cria um veículo |
-| `PUT` | `/api/veiculos/:id` | Atualiza os dados de um veículo |
-| `DELETE` | `/api/veiculos/:id` | Remove um veículo |
-| `GET` | `/api/ordens-servico` | Lista ordens de serviço |
-| `GET` | `/api/ordens-servico/:id` | Busca uma ordem de serviço pelo UUID |
-| `POST` | `/api/ordens-servico` | Cria uma ordem de serviço |
-| `PUT` | `/api/ordens-servico/:id` | Atualiza uma ordem de serviço |
-| `DELETE` | `/api/ordens-servico/:id` | Remove uma ordem de serviço |
-| `PATCH` | `/api/ordens-servico/:id/status` | Atualiza somente o status da OS |
+| Frontend | `http://localhost:5173` | Use a origem realmente exibida pelo Vite |
+| API | `http://localhost:3001` | Porta definida por `PORT` |
+| Health check | `http://localhost:3001/api/health` | Confirma que o processo HTTP responde |
+| Swagger UI | `http://localhost:3001/api-docs` | Contrato OpenAPI interativo |
 
-Os endpoints `PUT` recebem a representação completa dos campos editáveis do
-recurso. Clientes exigem `nome` e `telefone`; veículos exigem `cliente_id`,
-`placa`, `marca` e `modelo`; ordens exigem `cliente_id`, `veiculo_id` e `status`.
-Campos opcionais podem ser enviados como `null`.
+O health check nao testa banco, autenticacao ou clima.
 
-## Exemplos de Requisições
+## Uso
 
-### Criar cliente
+1. Entre com um usuario interno criado no Supabase Auth.
+2. Cadastre o cliente; o e-mail e opcional. Edite ou remova registros pela propria tela quando nao houver relacionamentos que impecam a exclusao.
+3. Cadastre o veiculo pesquisando o cliente; selecione marca/modelo ou marque "Outros" para digitar valores fora do catalogo.
+4. Abra a OS vinculando cliente e veiculo. Opcionalmente selecione um pacote demonstrativo e ajuste valor, data prevista e horas.
+5. Avance a OS pelo Kanban. Em `orcamento_pendente`, gere o link para o cliente; o cliente pode aprovar ou recusar sem login. As respostas alteram o status e invalidam o link.
+6. Consulte previsoes no Calendario e ajuste a data/status. A previsao de clima e informativa e depende da chave OpenWeather.
+7. Em Financeiro, lance o custo de pecas/conserto e mao de obra da OS. O valor total cobrado e calculado como custo + mao de obra. Tambem e possivel registrar receita ou despesa avulsa. O modulo nao tem inventario.
+8. Use os filtros por periodo/status, marque pagamentos e consulte o comparativo de ganhos e gastos.
 
-```json
-{
-  "nome": "João Silva",
-  "telefone": "(11) 99999-9999",
-  "email": "joao@email.com"
-}
-```
+## API principal
 
-### Atualizar cliente
+As rotas de negocio usam `/api` e exigem `Authorization: Bearer <access_token>` do Supabase Auth, exceto o health check e os links publicos de aprovacao.
 
-```http
-PUT /api/clientes/UUID_DO_CLIENTE
-Content-Type: application/json
-```
+| Metodo | Rota | Uso |
+| --- | --- | --- |
+| `GET` | `/api/health` | Health check |
+| `GET`, `POST` | `/api/clientes` | Listar e criar clientes |
+| `GET`, `PUT`, `DELETE` | `/api/clientes/:id` | Consultar, editar e remover cliente |
+| `GET`, `POST` | `/api/veiculos` | Listar (opcionalmente por `cliente_id`) e criar veiculo |
+| `GET`, `PUT`, `DELETE` | `/api/veiculos/:id` | Consultar, editar e remover veiculo |
+| `GET`, `POST` | `/api/ordens-servico` | Listar e criar OS |
+| `GET`, `PUT`, `DELETE` | `/api/ordens-servico/:id` | Consultar, editar e remover OS |
+| `PATCH` | `/api/ordens-servico/:id/status` | Atualizar status |
+| `POST` | `/api/ordens-servico/:id/aprovacao-link` | Gerar token temporario para o cliente |
+| `GET`, `POST` | `/api/public/aprovacoes/:token` | Consultar e responder orcamento sem login |
+| `GET` | `/api/pacotes-servico` | Listar pacotes ativos |
+| `GET` | `/api/weather/forecast` | Consultar previsao OpenWeather |
+| `GET`, `POST` | `/api/financeiro` | Listar e criar lancamentos |
+| `GET` | `/api/financeiro/resumo` | Consultar resumo por filtros |
+| `GET`, `PUT`, `DELETE` | `/api/financeiro/:id` | Consultar, editar e remover lancamento |
+| `PATCH` | `/api/financeiro/:id/pagamento` | Atualizar situacao de pagamento |
 
-```json
-{
-  "nome": "João Silva",
-  "telefone": "(11) 99999-9999",
-  "email": "joao.novo@email.com"
-}
-```
-
-### Criar veículo
-
-```json
-{
-  "cliente_id": "UUID_DO_CLIENTE",
-  "placa": "ABC1D23",
-  "marca": "Toyota",
-  "modelo": "Corolla",
-  "ano": 2020
-}
-```
-
-### Atualizar veículo
-
-```http
-PUT /api/veiculos/UUID_DO_VEICULO
-Content-Type: application/json
-```
-
-```json
-{
-  "cliente_id": "UUID_DO_CLIENTE",
-  "placa": "ABC1D23",
-  "marca": "Toyota",
-  "modelo": "Corolla",
-  "ano": 2021
-}
-```
-
-### Criar ordem de serviço
-
-```json
-{
-  "cliente_id": "UUID_DO_CLIENTE",
-  "veiculo_id": "UUID_DO_VEICULO",
-  "descricao": "Barulho na suspensão dianteira"
-}
-```
-
-### Atualizar ordem de serviço
-
-```http
-PUT /api/ordens-servico/UUID_DA_ORDEM
-Content-Type: application/json
-```
-
-```json
-{
-  "cliente_id": "UUID_DO_CLIENTE",
-  "veiculo_id": "UUID_DO_VEICULO",
-  "descricao": "Revisar suspensão dianteira",
-  "status": "em_execucao"
-}
-```
-
-### Atualizar status da OS
-
-```json
-{
-  "status": "em_execucao"
-}
-```
-
-Os UUIDs são retornados pelo banco nas respostas de criação e listagem. Os
-endpoints de remoção retornam o registro removido. Uma tentativa de remover
-cliente ou veículo relacionado a uma ordem de serviço é rejeitada pelo banco
-para preservar as referências.
-
-Erros são retornados em JSON no formato `{"erro":"mensagem"}`. IDs inválidos
-retornam `400`, registros inexistentes retornam `404`, conflitos de unicidade
-retornam `409` e erros inesperados de persistência retornam `500`.
-
-## Design e Arquitetura
-
-O backend aplica o padrão Model/DAO e separa as responsabilidades:
-
-- `server.js`: declara rotas HTTP, configura middlewares e transforma exceções em respostas HTTP.
-- `models/`: valida os dados e aplica regras de negócio das entidades antes de delegar operações.
-- `dao/`: concentra as consultas e operações de persistência no Supabase/PostgreSQL.
-- `dao/query.js`: padroniza a propagação de erros retornados pelo Supabase.
-
-Cada recurso (`clientes`, `veiculos` e `ordens_servico`) possui seu próprio
-Model e DAO. Assim, as regras e a persistência ficam fora das rotas e podem ser
-mantidas separadamente.
-
-No frontend, páginas, componentes e serviços também são separados para facilitar manutenção:
-
-- `pages/`: telas principais da aplicação.
-- `components/`: elementos reutilizáveis da interface.
-- `services/api.ts`: centraliza chamadas HTTP ao backend.
-- `styles/theme.css`: concentra a identidade visual do sistema.
-- `types.ts`: define os tipos principais usados no frontend.
-
-A estilização foi feita com CSS puro e variáveis, mantendo o projeto didático, leve e fácil de explicar. A paleta usa tons técnicos e industriais, com destaque para azul, amarelo e cores semânticas de status.
-
-## Responsividade
-
-A interface foi pensada para uso em diferentes dispositivos:
-
-- Navbar com menu adaptado para telas pequenas.
-- Tabelas convertidas em cards no mobile.
-- Kanban com rolagem horizontal.
-- Formulários reorganizados em uma coluna em celulares.
-
-## Segurança
-
-O arquivo `.env` real não deve ser enviado ao GitHub. Por isso, o projeto inclui apenas:
+## Arquitetura e padroes
 
 ```text
-Backend/.env.example
+Frontend: paginas -> componentes -> services/api.ts -> API REST
+Backend: Express (server.js) -> models/ (validacao e regras) -> dao/ -> Supabase/PostgreSQL
 ```
 
-Use esse arquivo como modelo para configurar suas variáveis localmente.
+- **DAO:** cada arquivo em `Backend/dao/` encapsula consultas; `dao/query.js` centraliza erros de persistencia.
+- **Model de dominio:** `Backend/models/` valida, normaliza e coordena as operacoes do recurso; nao existe camada backend chamada `Service`.
+- **Cliente HTTP/fachada:** `Frontend/src/services/api.ts` centraliza URL, token, serializacao e tratamento de erros.
+- **Composicao de componentes:** paginas React combinam formularios, tabelas, seletores, badges, calendario e paginacao reutilizaveis.
+- **Lookup de status:** `Frontend/src/utils/status.ts` mapeia codigos para rotulos; e uma tabela de consulta, nao Strategy.
+- **Modulo compartilhado:** `server.js` cria o cliente Supabase uma vez e injeta nos models. E um padrao de instancia unica no processo, sem ser um Singleton GoF formal.
+- **OpenAPI:** `Backend/swagger/openapi.js` documenta o contrato consumido pelo frontend e pela Swagger UI.
 
-## Scripts Úteis
+Para adicionar um modulo, siga o caminho tabela/relacoes -> DAO -> model/validacao -> rotas Express/OpenAPI -> tipo e funcao HTTP -> pagina/componentes. A separacao ajuda a conter acoplamento, embora status e regras ainda precisem ser sincronizados entre banco, backend, OpenAPI e TypeScript.
 
-### Backend
+As decisoes estao em [`docs/ADRs.md`](docs/ADRs.md) e no PDF unico [`docs/ADRs.pdf`](docs/ADRs.pdf).
 
-```bash
-npm run dev
-npm start
+## Testes e verificacoes
+
+Backend:
+
+```powershell
+cd Backend
+npm test
 ```
 
-### Frontend
+Frontend:
 
-```bash
-npm run dev
-npm run build
+```powershell
+cd Frontend
 npm run lint
-npm run preview
+npm run build
 ```
 
-## Status do Projeto
+Os testes automatizados de backend usam dubles do Supabase e nao substituem uma verificacao com projeto Supabase real. As migracoes SQL precisam ser aplicadas no proprio projeto antes de iniciar os fluxos persistentes.
 
-Entrega Parcial 1 concluída:
+## Roteiro de demonstracao (9 minutos, sem slides)
 
-- Backend REST funcional.
-- Frontend multi-página.
-- Integração com Supabase.
-- Layout responsivo.
-- Dashboard inicial.
-- CRUD inicial de clientes, veículos e ordens de serviço.
+| Tempo | Demonstracao |
+| --- | --- |
+| 0:00-0:40 | Login, Dashboard e navegacao principal. |
+| 0:40-1:30 | Cadastro de cliente sem e-mail; feedback e listagem. |
+| 1:30-2:20 | Cadastro de veiculo com pesquisa de cliente e selecao de marca/modelo. |
+| 2:20-3:30 | Abertura da OS com pacote, estimativa e previsao. |
+| 3:30-4:30 | Mudanca para `orcamento_pendente`; gere e mostre o link publico. |
+| 4:30-5:30 | Abra o link em janela anonima, aprove ou recuse e confira o status atualizado. |
+| 5:30-6:20 | Kanban, pesquisa de finalizadas e Calendario; mostre uma previsao e a opcao de clima. |
+| 6:20-7:50 | Lance valores financeiros, mostre calculo automatico do total, pendencia e acao de pagamento. |
+| 7:50-9:00 | Dashboard e `/api-docs`; explique o fluxo rota -> model -> DAO -> banco e frontend -> API. |
 
-## Autor
+Antes da apresentacao, entre com um usuario de teste, confirme `/api/health`, a conexao ao banco e tenha uma OS preparada para contingencia. Verifique a chave de clima com antecedencia ou deixe claro que esse recurso e opcional.
 
-Desenvolvido por Julio Leonardo como projeto acadêmico de Sistema de Gestão de Oficina Mecânica.
+## Limites conhecidos
+
+- A aplicacao foi preparada para a demonstracao de uma oficina e nao implementa papeis/permissoes diferentes entre usuarios internos autenticados.
+- Os precos dos pacotes sao demonstrativos e devem ser ajustados para a realidade da oficina.
+- A previsao do tempo depende de servico externo e de chave configurada.
+- O relacionamento composto OS/veiculo/cliente foi adicionado como `NOT VALID` para nao bloquear a migracao por dados antigos; corrija inconsistencias antes de validar integralmente.
+- O schema pode ser executado no Supabase, mas a aplicacao deste arquivo no banco real e uma etapa manual.
+- A lista de clientes, veiculos e OS e carregada pela API sem paginacao de servidor; a paginacao atual e no frontend.

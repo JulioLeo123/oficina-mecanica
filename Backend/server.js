@@ -2,14 +2,29 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const { createClient } = require('@supabase/supabase-js');
+const allowedOrigins = new Set(
+  (process.env.CORS_ORIGINS || 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+);
 const swaggerUi = require('swagger-ui-express');
 const swaggerDefinition = require('./swagger/openapi');
+const { createRequireAuth } = require('./middleware/requireAuth');
 const clientesModel = require('./models/clientesModel');
 const veiculosModel = require('./models/veiculosModel');
 const ordensServicoModel = require('./models/ordensServicoModel');
+const financeiroModel = require('./models/financeiroModel');
+const pacotesServicoModel = require('./models/pacotesServicoModel');
+const weatherModel = require('./models/weatherModel');
 
 const app = express();
-app.use(cors());
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+    return callback(null, false);
+  },
+}));
 app.use(express.json());
 
 // Doc Swagger UI
@@ -43,18 +58,37 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDefinition, swagger
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
-  process.env.SUPABASE_KEY
+  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY
 );
 
 clientesModel.setSupabase(supabase);
 veiculosModel.setSupabase(supabase);
 ordensServicoModel.setSupabase(supabase);
+financeiroModel.setSupabase(supabase);
+pacotesServicoModel.setSupabase(supabase);
 
 function asyncRoute(handler) {
   return (req, res, next) => {
     Promise.resolve(handler(req, res, next)).catch(next);
   };
 }
+
+app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+app.get('/api/public/aprovacoes/:token', asyncRoute(async (req, res) => {
+  res.json(await ordensServicoModel.getPublicApproval(req.params.token));
+}));
+app.post('/api/public/aprovacoes/:token', asyncRoute(async (req, res) => {
+  res.json(await ordensServicoModel.decidePublicApproval(req.params.token, req.body));
+}));
+app.use('/api', createRequireAuth(supabase.auth));
+
+app.get('/api/pacotes-servico', asyncRoute(async (_req, res) => {
+  res.json(await pacotesServicoModel.list());
+}));
+
+app.get('/api/weather/forecast', asyncRoute(async (_req, res) => {
+  res.json(await weatherModel.getForecast());
+}));
 
 app.post('/api/clientes', asyncRoute(async (req, res) => {
   const cliente = await clientesModel.create(req.body);
@@ -123,7 +157,37 @@ app.patch('/api/ordens-servico/:id/status', asyncRoute(async (req, res) => {
   res.json(await ordensServicoModel.updateStatus(req.params.id, req.body));
 }));
 
-app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+app.post('/api/ordens-servico/:id/aprovacao-link', asyncRoute(async (req, res) => {
+  res.status(201).json(await ordensServicoModel.createApprovalLink(req.params.id));
+}));
+
+app.get('/api/financeiro/resumo', asyncRoute(async (req, res) => {
+  res.json(await financeiroModel.summary(req.query));
+}));
+
+app.post('/api/financeiro', asyncRoute(async (req, res) => {
+  res.status(201).json(await financeiroModel.create(req.body));
+}));
+
+app.get('/api/financeiro', asyncRoute(async (req, res) => {
+  res.json(await financeiroModel.list(req.query));
+}));
+
+app.get('/api/financeiro/:id', asyncRoute(async (req, res) => {
+  res.json(await financeiroModel.findById(req.params.id));
+}));
+
+app.put('/api/financeiro/:id', asyncRoute(async (req, res) => {
+  res.json(await financeiroModel.update(req.params.id, req.body));
+}));
+
+app.patch('/api/financeiro/:id/pagamento', asyncRoute(async (req, res) => {
+  res.json(await financeiroModel.updatePayment(req.params.id, req.body));
+}));
+
+app.delete('/api/financeiro/:id', asyncRoute(async (req, res) => {
+  res.json(await financeiroModel.remove(req.params.id));
+}));
 
 app.use((error, _req, res, _next) => {
   console.error(error);

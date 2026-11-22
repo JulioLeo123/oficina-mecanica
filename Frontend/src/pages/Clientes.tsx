@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import DataList, { type DataColumn } from '../components/DataList';
 import FormField from '../components/FormField';
-import { criarCliente, getClientes } from '../services/api';
+import Pagination from '../components/Pagination';
+import { atualizarCliente, criarCliente, getClientes, removerCliente } from '../services/api';
 import type { Cliente, Feedback } from '../types';
 
 const initialForm = {
@@ -15,6 +16,8 @@ export default function Clientes() {
   const [form, setForm] = useState(initialForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [page, setPage] = useState(1);
+  const [editingId, setEditingId] = useState<string | number | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
   async function loadClientes() {
@@ -40,9 +43,16 @@ export default function Clientes() {
 
     try {
       setSaving(true);
-      await criarCliente({ ...form, email: form.email || null });
+      const payload = { ...form, email: form.email || null };
+      if (editingId === null) await criarCliente(payload);
+      else await atualizarCliente(editingId, payload);
       setForm(initialForm);
-      setFeedback({ type: 'success', text: 'Cliente cadastrado com sucesso.' });
+      setEditingId(null);
+      setPage(1);
+      setFeedback({
+        type: 'success',
+        text: editingId === null ? 'Cliente cadastrado com sucesso.' : 'Cliente atualizado com sucesso.',
+      });
       await loadClientes();
     } catch (err) {
       setFeedback({
@@ -54,11 +64,50 @@ export default function Clientes() {
     }
   }
 
+  function startEditing(cliente: Cliente) {
+    setEditingId(cliente.id);
+    setForm({
+      nome: cliente.nome,
+      telefone: cliente.telefone,
+      email: cliente.email ?? '',
+    });
+  }
+
+  async function deleteClient(cliente: Cliente) {
+    if (!window.confirm(`Remover o cliente "${cliente.nome}"? Veiculos associados tambem serao excluidos.`)) return;
+    try {
+      await removerCliente(cliente.id);
+      setFeedback({ type: 'success', text: 'Cliente removido com sucesso.' });
+      await loadClientes();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Erro ao remover cliente.',
+      });
+    }
+  }
+
   const columns: DataColumn<Cliente>[] = [
     { key: 'nome', header: 'Nome', render: (cliente) => <strong>{cliente.nome}</strong> },
     { key: 'telefone', header: 'Telefone', render: (cliente) => cliente.telefone },
     { key: 'email', header: 'E-mail', render: (cliente) => cliente.email || 'Nao informado' },
+    {
+      key: 'acoes',
+      header: 'Acoes',
+      render: (cliente) => (
+        <div className="table-actions">
+          <button type="button" className="button secondary" onClick={() => startEditing(cliente)}>
+            Editar
+          </button>
+          <button type="button" className="button secondary" onClick={() => void deleteClient(cliente)}>
+            Remover
+          </button>
+        </div>
+      ),
+    },
   ];
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(clientes.length / 20)));
+  const paginatedClientes = clientes.slice((currentPage - 1) * 20, currentPage * 20);
 
   return (
     <div className="page">
@@ -73,7 +122,7 @@ export default function Clientes() {
       <section className="content-panel">
         <div className="section-heading">
           <div>
-            <h2>Novo cliente</h2>
+            <h2>{editingId === null ? 'Novo cliente' : 'Editar cliente'}</h2>
             <p>Nome e telefone sao obrigatorios para manter o contrato da API.</p>
           </div>
         </div>
@@ -103,8 +152,17 @@ export default function Clientes() {
             onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
           />
           <button className="button primary" type="submit" disabled={saving}>
-            {saving ? 'Salvando...' : 'Cadastrar cliente'}
+            {saving ? 'Salvando...' : editingId === null ? 'Cadastrar cliente' : 'Salvar alteracoes'}
           </button>
+          {editingId !== null && (
+            <button
+              className="button secondary"
+              type="button"
+              onClick={() => { setEditingId(null); setForm(initialForm); }}
+            >
+              Cancelar edicao
+            </button>
+          )}
         </form>
       </section>
 
@@ -117,11 +175,14 @@ export default function Clientes() {
         </div>
         <DataList
           columns={columns}
-          data={clientes}
+          data={paginatedClientes}
           getKey={(cliente) => cliente.id}
           emptyMessage="Nenhum cliente cadastrado ainda."
           loading={loading}
         />
+        {!loading && (
+          <Pagination page={currentPage} totalItems={clientes.length} onPageChange={setPage} />
+        )}
       </section>
     </div>
   );

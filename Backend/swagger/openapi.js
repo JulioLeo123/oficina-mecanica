@@ -29,6 +29,7 @@ server.js (Rotas Express)
 | **Clientes** | Pessoas físicas ou jurídicas que utilizam a oficina |
 | **Veículos** | Automóveis vinculados a um cliente |
 | **Ordens de Serviço** | Registros de serviços realizados/em andamento |
+| **Financeiro** | Lançamentos de custos, receitas, pagamentos e resumo; sem estoque |
 
 ---
 
@@ -53,7 +54,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
 
 ## Validações Globais
 
-- **IDs**: Formato UUID v4 obrigatório
+- **IDs**: Formato UUID obrigatório
 - **Campos de texto obrigatórios**: Não podem ser vazios ou nulos
 - **Ano do veículo**: Entre 1886 e o ano atual + 1
 - **Status**: Deve ser um dos valores enumerados acima
@@ -68,7 +69,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
 | \`201\` | Created — Recurso criado com sucesso |
 | \`400\` | Bad Request — Dados inválidos ou ausentes |
 | \`404\` | Not Found — Recurso não encontrado |
-| \`409\` | Conflict — Violação de unicidade (ex: placa duplicada) |
+| \`409\` | Conflict — Violação de restrição de unicidade reportada pelo banco |
 | \`500\` | Internal Server Error — Erro inesperado no servidor |
     `,
     license: {
@@ -82,6 +83,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
       description: '🖥️ Servidor Local de Desenvolvimento',
     },
   ],
+  security: [{ BearerAuth: [] }],
   tags: [
     {
       name: 'Health',
@@ -99,9 +101,88 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
       name: 'Ordens de Serviço',
       description: 'Controle de ordens de serviço com fluxo de status',
     },
+    {
+      name: 'Financeiro',
+      description: 'Lançamentos, pagamentos e resumo financeiro da oficina',
+    },
+    {
+      name: 'Pacotes de Serviço',
+      description: 'Catálogo de pacotes com valores e tempos estimados',
+    },
+    {
+      name: 'Clima',
+      description: 'Previsão meteorológica da oficina',
+    },
   ],
   components: {
+    securitySchemes: {
+      BearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'Access token do Supabase Auth',
+      },
+    },
     schemas: {
+      PacoteServico: {
+        type: 'object',
+        required: ['id', 'codigo', 'nome', 'descricao', 'valor_estimado', 'tempo_estimado_horas'],
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          codigo: { type: 'string' },
+          nome: { type: 'string' },
+          descricao: { type: 'string' },
+          valor_estimado: { type: 'number', minimum: 0 },
+          tempo_estimado_horas: { type: 'number', exclusiveMinimum: true, minimum: 0 },
+          demonstrativo: { type: 'boolean' },
+        },
+      },
+      WeatherForecast: {
+        type: 'object',
+        required: ['location', 'country', 'forecast'],
+        properties: {
+          location: { type: 'string' },
+          country: { type: 'string' },
+          timezone_offset_seconds: { type: 'integer' },
+          forecast: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['at', 'temperature_c', 'description', 'precipitation_probability'],
+              properties: {
+                at: { type: 'string', format: 'date-time' },
+                local_at: { type: 'string' },
+                temperature_c: { type: 'number' },
+                description: { type: 'string' },
+                icon: { type: 'string' },
+                precipitation_probability: { type: 'integer', minimum: 0, maximum: 100 },
+              },
+            },
+          },
+        },
+      },
+      CustomerApproval: {
+        type: 'object',
+        required: ['id', 'status', 'valor_estimado', 'aprovacao_expira_em'],
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          status: { type: 'string', enum: ['orcamento_pendente'] },
+          descricao: { type: 'string', nullable: true },
+          pacote_nome: { type: 'string', nullable: true },
+          valor_estimado: { type: 'number', minimum: 0 },
+          tempo_estimado_horas: { type: 'number', nullable: true },
+          aprovacao_expira_em: { type: 'string', format: 'date-time' },
+          clientes: { type: 'object', properties: { nome: { type: 'string' } } },
+          veiculos: {
+            type: 'object',
+            properties: {
+              placa: { type: 'string' },
+              marca: { type: 'string' },
+              modelo: { type: 'string' },
+            },
+          },
+        },
+      },
       ClienteInput: {
         type: 'object',
         required: ['nome', 'telefone'],
@@ -120,6 +201,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
           },
           email: {
             type: 'string',
+            format: 'email',
             nullable: true,
             description: 'E-mail do cliente (opcional)',
             example: 'joao.silva@email.com',
@@ -199,6 +281,40 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
             description: 'Descrição do serviço solicitado (opcional)',
             example: 'Troca de óleo e filtro de ar',
           },
+          pacote_servico_id: {
+            type: 'string',
+            format: 'uuid',
+            nullable: true,
+            description: 'Pacote de servico selecionado (opcional)',
+          },
+          valor_estimado: {
+            type: 'number',
+            minimum: 0,
+            nullable: true,
+            description: 'Estimativa editavel; por padrao usa o preco do pacote selecionado',
+          },
+          data_prevista_inicio: {
+            type: 'string',
+            format: 'date',
+            nullable: true,
+            description: 'Data prevista de início ou agendamento',
+            example: '2026-11-24',
+          },
+          data_prevista_entrega: {
+            type: 'string',
+            format: 'date',
+            nullable: true,
+            description: 'Data prevista para entrega',
+            example: '2026-11-26',
+          },
+          tempo_estimado_horas: {
+            type: 'number',
+            format: 'float',
+            nullable: true,
+            minimum: 0.01,
+            description: 'Tempo estimado de serviço em horas',
+            example: 4.5,
+          },
           status: {
             type: 'string',
             description: 'Status inicial da ordem (padrão: aberta)',
@@ -236,6 +352,28 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
             nullable: true,
             description: 'Descrição do serviço',
             example: 'Troca de óleo, filtro de ar e alinhamento.',
+          },
+          pacote_servico_id: { type: 'string', format: 'uuid', nullable: true },
+          pacote_nome: { type: 'string', nullable: true },
+          valor_estimado: { type: 'number', minimum: 0, nullable: true },
+          data_prevista_inicio: {
+            type: 'string',
+            format: 'date',
+            nullable: true,
+            example: '2026-11-24',
+          },
+          data_prevista_entrega: {
+            type: 'string',
+            format: 'date',
+            nullable: true,
+            example: '2026-11-26',
+          },
+          tempo_estimado_horas: {
+            type: 'number',
+            format: 'float',
+            nullable: true,
+            minimum: 0.01,
+            example: 4.5,
           },
           status: {
             type: 'string',
@@ -396,6 +534,28 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
             description: 'Descrição do serviço',
             example: 'Troca de óleo e filtro de ar',
           },
+          pacote_servico_id: { type: 'string', format: 'uuid', nullable: true },
+          pacote_nome: { type: 'string', nullable: true },
+          valor_estimado: { type: 'number', minimum: 0, nullable: true },
+          data_prevista_inicio: {
+            type: 'string',
+            format: 'date',
+            nullable: true,
+            example: '2026-11-24',
+          },
+          data_prevista_entrega: {
+            type: 'string',
+            format: 'date',
+            nullable: true,
+            example: '2026-11-26',
+          },
+          tempo_estimado_horas: {
+            type: 'number',
+            format: 'float',
+            nullable: true,
+            minimum: 0.01,
+            example: 4.5,
+          },
           criado_em: {
             type: 'string',
             format: 'date-time',
@@ -434,6 +594,9 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
           veiculo_id: 'b2c3d4e5-f6a7-8901-bcde-f12345678901',
           status: 'em_execucao',
           descricao: 'Troca de óleo e filtro de ar. Verificar freios.',
+          data_prevista_inicio: '2026-11-24',
+          data_prevista_entrega: '2026-11-26',
+          tempo_estimado_horas: 4.5,
           criado_em: '2024-11-08T10:30:00.000Z',
           atualizado_em: '2024-11-08T14:00:00.000Z',
           clientes: {
@@ -509,6 +672,75 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
         },
         example: { status: 'ok' },
       },
+
+      FinanceiroInput: {
+        type: 'object',
+        required: ['tipo'],
+        properties: {
+          ordem_servico_id: {
+            type: 'string',
+            format: 'uuid',
+            nullable: true,
+            description: 'OS vinculada; obrigatória quando tipo=ordem_servico',
+          },
+          tipo: {
+            type: 'string',
+            enum: ['ordem_servico', 'receita', 'despesa'],
+          },
+          descricao: { type: 'string', nullable: true, description: 'Descrição opcional do lançamento' },
+          custo_pecas: { type: 'number', minimum: 0, default: 0 },
+          valor_mao_obra: { type: 'number', minimum: 0, default: 0 },
+          valor_cobrado: {
+            type: 'number',
+            minimum: 0,
+            readOnly: true,
+            description: 'Para lançamento de OS: soma automática de custo de peças e mão de obra',
+          },
+          valor_avulso: {
+            type: 'number',
+            minimum: 0,
+            default: 0,
+            description: 'Valor de receita ou despesa avulsa; obrigatório e maior que zero nesses tipos',
+          },
+          status_pagamento: {
+            type: 'string',
+            enum: ['pendente', 'pago'],
+            default: 'pendente',
+          },
+          data: { type: 'string', format: 'date', description: 'Padrão: data atual' },
+        },
+      },
+      Financeiro: {
+        allOf: [
+          { $ref: '#/components/schemas/FinanceiroInput' },
+          {
+            type: 'object',
+            required: ['id', 'status_pagamento', 'data'],
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              criado_em: { type: 'string', format: 'date-time' },
+              atualizado_em: { type: 'string', format: 'date-time' },
+            },
+          },
+        ],
+      },
+      FinanceiroResumo: {
+        type: 'object',
+        properties: {
+          total_ganhos: { type: 'number' },
+          total_gastos: { type: 'number' },
+          total_mao_obra: { type: 'number' },
+          lucro_liquido: { type: 'number' },
+          pendente_receber: { type: 'number' },
+        },
+      },
+      PagamentoInput: {
+        type: 'object',
+        required: ['status_pagamento'],
+        properties: {
+          status_pagamento: { type: 'string', enum: ['pendente', 'pago'] },
+        },
+      },
     },
 
     parameters: {
@@ -520,7 +752,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
           type: 'string',
           format: 'uuid',
         },
-        description: 'Identificador único do recurso no formato UUID v4',
+        description: 'Identificador único do recurso no formato UUID',
         example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
       },
     },
@@ -568,6 +800,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
         summary: 'Verificação de saúde da API',
         description: 'Endpoint simples para verificar se a API está online e respondendo. Útil para monitoramento e healthchecks de infraestrutura.',
         operationId: 'getHealth',
+        security: [],
         responses: {
           200: {
             description: '**200 OK** — API funcionando normalmente',
@@ -580,7 +813,79 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
         },
       },
     },
-
+    '/api/pacotes-servico': {
+      get: {
+        tags: ['Pacotes de Serviço'],
+        summary: 'Listar pacotes ativos de serviço',
+        responses: {
+          200: {
+            description: 'Pacotes ativos, incluindo os valores demonstrativos configurados',
+            content: {
+              'application/json': {
+                schema: { type: 'array', items: { $ref: '#/components/schemas/PacoteServico' } },
+              },
+            },
+          },
+          401: { description: 'Sessao ausente ou invalida' },
+        },
+      },
+    },
+    '/api/weather/forecast': {
+      get: {
+        tags: ['Clima'],
+        summary: 'Consultar previsao do tempo para a oficina',
+        responses: {
+          200: {
+            description: 'Previsao de cinco dias fornecida pelo OpenWeather',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/WeatherForecast' } } },
+          },
+          401: { description: 'Sessao ausente ou invalida' },
+          502: { description: 'Falha ao consultar o OpenWeather' },
+          503: { description: 'OPENWEATHER_API_KEY nao configurada' },
+        },
+      },
+    },
+    '/api/public/aprovacoes/{token}': {
+      get: {
+        tags: ['Ordens de Serviço'],
+        summary: 'Consultar orçamento por link temporário',
+        security: [],
+        parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          200: {
+            description: 'Resumo do orçamento para o cliente',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/CustomerApproval' } } },
+          },
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+      post: {
+        tags: ['Ordens de Serviço'],
+        summary: 'Registrar aprovação ou recusa do orçamento',
+        security: [],
+        parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['decisao'],
+                properties: {
+                  decisao: { type: 'string', enum: ['aprovada', 'nao_aprovada'] },
+                  comentario: { type: 'string', nullable: true },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Decisão registrada' },
+          400: { $ref: '#/components/responses/BadRequest' },
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
     '/api/clientes': {
       get: {
         tags: ['Clientes'],
@@ -749,7 +1054,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
         summary: 'Remover cliente',
         description: `Remove um cliente do sistema pelo seu UUID.
 
-> ⚠️ **Atenção:** A exclusão é **permanente** e, por conta das regras de **cascata do banco de dados** (\`ON DELETE CASCADE\`), todos os **veículos** associados a este cliente também serão excluídos.`,
+> ⚠️ **Atenção:** A exclusão é **permanente**. Os veículos associados são excluídos pela regra \`ON DELETE CASCADE\`; porém, se algum deles estiver referenciado por uma ordem de serviço, a chave estrangeira da OS impede a exclusão e a API responde com erro \`400\`.`,
         operationId: 'removerCliente',
         parameters: [{ $ref: '#/components/parameters/UuidId' }],
         responses: {
@@ -944,7 +1249,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
       delete: {
         tags: ['Veículos'],
         summary: 'Remover veículo',
-        description: 'Remove um veículo do sistema pelo seu UUID. A exclusão é permanente.',
+        description: 'Remove um veículo do sistema pelo seu UUID. A exclusão é permanente; se uma ordem de serviço ainda referenciar o veículo, a chave estrangeira impede a exclusão e a API responde com erro \`400\`.',
         operationId: 'removerVeiculo',
         parameters: [{ $ref: '#/components/parameters/UuidId' }],
         responses: {
@@ -1027,7 +1332,7 @@ A resposta inclui dados relacionados por **JOIN automático**:
 
 **Campos obrigatórios:** \`cliente_id\`, \`veiculo_id\`
 
-**Campos opcionais:** \`descricao\`, \`status\`
+**Campos opcionais:** \`descricao\`, \`status\`, \`data_prevista_inicio\`, \`data_prevista_entrega\` e \`tempo_estimado_horas\`
 
 > 💡 **Dica:** Se o campo \`status\` não for enviado, o valor padrão será \`"aberta"\`.`,
         operationId: 'criarOrdemServico',
@@ -1247,6 +1552,157 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
           400: { $ref: '#/components/responses/BadRequest' },
           404: { $ref: '#/components/responses/NotFound' },
           500: { $ref: '#/components/responses/InternalError' },
+        },
+      },
+    },
+
+    '/api/ordens-servico/{id}/aprovacao-link': {
+      post: {
+        tags: ['Ordens de Serviço'],
+        summary: 'Gerar link temporario para aprovacao do orcamento',
+        parameters: [{ $ref: '#/components/parameters/UuidId' }],
+        responses: {
+          201: {
+            description: 'Link com validade de sete dias',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['token', 'expires_at'],
+                  properties: {
+                    token: { type: 'string' },
+                    expires_at: { type: 'string', format: 'date-time' },
+                  },
+                },
+              },
+            },
+          },
+          409: { $ref: '#/components/responses/Conflict' },
+        },
+      },
+    },
+
+    '/api/financeiro': {
+      get: {
+        tags: ['Financeiro'],
+        summary: 'Listar lançamentos financeiros',
+        parameters: [
+          { name: 'inicio', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'fim', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'status_pagamento', in: 'query', schema: { type: 'string', enum: ['pendente', 'pago'] } },
+          { name: 'tipo', in: 'query', schema: { type: 'string', enum: ['ordem_servico', 'receita', 'despesa'] } },
+        ],
+        responses: {
+          200: {
+            description: 'Lançamentos financeiros',
+            content: {
+              'application/json': {
+                schema: { type: 'array', items: { $ref: '#/components/schemas/Financeiro' } },
+              },
+            },
+          },
+          400: { $ref: '#/components/responses/BadRequest' },
+          500: { $ref: '#/components/responses/InternalError' },
+        },
+      },
+      post: {
+        tags: ['Financeiro'],
+        summary: 'Criar lançamento financeiro',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/FinanceiroInput' },
+              example: {
+                ordem_servico_id: 'c3d4e5f6-a7b8-9012-cdef-123456789012',
+                tipo: 'ordem_servico',
+                descricao: 'Reparo de suspensão',
+                custo_pecas: 350,
+                valor_mao_obra: 280,
+                valor_cobrado: 950,
+                status_pagamento: 'pendente',
+                data: '2026-11-24',
+              },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Lançamento criado',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/Financeiro' } } },
+          },
+          400: { $ref: '#/components/responses/BadRequest' },
+          500: { $ref: '#/components/responses/InternalError' },
+        },
+      },
+    },
+    '/api/financeiro/resumo': {
+      get: {
+        tags: ['Financeiro'],
+        summary: 'Consultar resumo financeiro',
+        description: 'Ganhos incluem valores cobrados em OS e receitas avulsas. Gastos incluem peças em OS e despesas avulsas. Mão de obra é apresentada separadamente como parte do valor cobrado. Valores pendentes incluem apenas ganhos não pagos.',
+        parameters: [
+          { name: 'inicio', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'fim', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'status_pagamento', in: 'query', schema: { type: 'string', enum: ['pendente', 'pago'] } },
+        ],
+        responses: {
+          200: {
+            description: 'Totais do período',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/FinanceiroResumo' } } },
+          },
+          400: { $ref: '#/components/responses/BadRequest' },
+          500: { $ref: '#/components/responses/InternalError' },
+        },
+      },
+    },
+    '/api/financeiro/{id}': {
+      get: {
+        tags: ['Financeiro'],
+        summary: 'Consultar lançamento',
+        parameters: [{ $ref: '#/components/parameters/UuidId' }],
+        responses: {
+          200: { description: 'Lançamento', content: { 'application/json': { schema: { $ref: '#/components/schemas/Financeiro' } } } },
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+      put: {
+        tags: ['Financeiro'],
+        summary: 'Atualizar lançamento',
+        parameters: [{ $ref: '#/components/parameters/UuidId' }],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: { $ref: '#/components/schemas/FinanceiroInput' } } },
+        },
+        responses: {
+          200: { description: 'Lançamento atualizado', content: { 'application/json': { schema: { $ref: '#/components/schemas/Financeiro' } } } },
+          400: { $ref: '#/components/responses/BadRequest' },
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+      delete: {
+        tags: ['Financeiro'],
+        summary: 'Remover lançamento',
+        parameters: [{ $ref: '#/components/parameters/UuidId' }],
+        responses: {
+          200: { description: 'Lançamento removido', content: { 'application/json': { schema: { $ref: '#/components/schemas/Financeiro' } } } },
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/financeiro/{id}/pagamento': {
+      patch: {
+        tags: ['Financeiro'],
+        summary: 'Atualizar status de pagamento',
+        parameters: [{ $ref: '#/components/parameters/UuidId' }],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: { $ref: '#/components/schemas/PagamentoInput' } } },
+        },
+        responses: {
+          200: { description: 'Pagamento atualizado', content: { 'application/json': { schema: { $ref: '#/components/schemas/Financeiro' } } } },
+          400: { $ref: '#/components/responses/BadRequest' },
+          404: { $ref: '#/components/responses/NotFound' },
         },
       },
     },

@@ -122,6 +122,32 @@ a {
   font-weight: 700;
 }
 
+.nav-user {
+  max-width: 220px;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-logout {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: transparent;
+}
+
+.nav-error {
+  position: absolute;
+  top: 100%;
+  right: 12px;
+  z-index: 5;
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  font-size: 0.8rem;
+}
+
 .nav-link:hover,
 .nav-link.active {
   color: #fff;
@@ -297,6 +323,7 @@ h2 {
 
 .button {
   min-height: 44px;
+  touch-action: manipulation;
   border: 0;
   border-radius: var(--radius);
   padding: 0 16px;
@@ -426,7 +453,7 @@ h2 {
 
 .kanban {
   display: grid;
-  grid-template-columns: repeat(7, minmax(230px, 1fr));
+  grid-template-columns: repeat(6, minmax(230px, 1fr));
   gap: 14px;
   overflow-x: auto;
   padding-bottom: 6px;
@@ -593,5 +620,509 @@ h2 {
   .footer {
     justify-content: flex-start;
     padding: 18px 14px;
+  }
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.finance-metrics {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.finance-metrics .metric-card {
+  min-width: 0;
+  padding: 14px;
+}
+
+.finance-metrics .metric-card strong {
+  font-size: clamp(0.9rem, 1.35vw, 1.15rem);
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.pagination-summary {
+  color: var(--color-muted);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.pagination-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pagination-button {
+  min-height: 36px;
+  min-width: 36px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  padding: 0 10px;
+  color: var(--color-primary);
+  background: #fff;
+  font-weight: 800;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+.pagination-button.active {
+  border-color: var(--color-primary);
+  color: #fff;
+  background: var(--color-primary);
+}
+
+.button.secondary {
+  border: 1px solid var(--color-line);
+  color: var(--color-primary);
+  background: #fff;
+}
+
+.table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.searchable-select {
+  position: relative;
+}
+
+.searchable-options {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 15;
+  display: grid;
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  padding: 4px;
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+
+.searchable-options button {
+  border: 0;
+  border-radius: 5px;
+  padding: 10px;
+  color: var(--color-ink);
+  background: #fff;
+  text-align: left;
+}
+
+.searchable-options button:hover,
+.searchable-options button[aria-selected='true'] {
+  background: var(--color-primary-soft);
+}
+
+.searchable-empty {
+  padding: 10px;
+  color: var(--color-muted);
+}
+
+.checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  font-weight: 800;
+}
+
+.checkbox-field input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-primary);
+}
+
+.calendar-toolbar,
+.finance-filters {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.calendar-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.calendar-weekday {
+  padding: 8px 4px;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.calendar-day {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-height: 92px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  padding: 8px;
+  color: var(--color-ink);
+  background: #fff;
+  text-align: left;
+}
+
+.calendar-day.selected {
+  outline: 2px solid var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.calendar-day.outside-month {
+  opacity: 0.48;
+}
+
+.calendar-day.has-orders {
+  background: var(--color-primary-soft);
+}
+
+.calendar-day-number {
+  font-weight: 900;
+}
+
+.calendar-day-count {
+  color: var(--color-primary);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.schedule-list,
+.finance-list {
+  display: grid;
+  gap: 12px;
+}
+
+.schedule-card,
+.finance-entry {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  padding: 14px;
+  background: #fff;
+}
+
+.schedule-card.overdue {
+  border-left: 5px solid var(--color-danger);
+}
+
+.schedule-card.due-today {
+  border-left: 5px solid var(--color-accent);
+}
+
+.schedule-card-heading,
+.finance-entry-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.schedule-vehicle,
+.schedule-dates {
+  display: grid;
+  gap: 5px;
+  color: var(--color-muted);
+  font-size: 0.88rem;
+}
+
+.schedule-alert {
+  color: var(--color-danger);
+}
+
+.schedule-alert.today {
+  color: var(--color-warning);
+}
+
+.schedule-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.chart-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(160px, 220px));
+  gap: 10px;
+  align-items: end;
+}
+
+.chart-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 6px 4px 12px;
+}
+
+.chart-legend {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 10px;
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.legend-dot.ganhos {
+  background: var(--color-success);
+}
+
+.legend-dot.gastos {
+  background: var(--color-danger);
+}
+
+.column-chart {
+  height: 260px;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  border-bottom: 1px solid var(--color-line);
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 59px,
+    var(--color-line) 60px
+  );
+}
+
+.chart-column-group {
+  min-width: 28px;
+  flex: 1 0 28px;
+  display: grid;
+  grid-template-rows: 220px 40px;
+  align-items: end;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  padding: 0 2px;
+  color: inherit;
+  background: transparent;
+  text-align: center;
+  touch-action: manipulation;
+}
+
+.chart-column-group.selected {
+  background: rgba(23, 69, 107, 0.08);
+}
+
+.chart-columns {
+  height: 220px;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 3px;
+}
+
+.chart-column {
+  width: 42%;
+  min-height: 2px;
+  position: relative;
+  border-radius: 5px 5px 0 0;
+  transition: height 180ms ease;
+}
+
+.chart-column.ganho {
+  background: var(--color-success);
+}
+
+.chart-column.gasto {
+  background: var(--color-danger);
+}
+
+.chart-column span {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  border-radius: 4px;
+  padding: 3px 5px;
+  color: #fff;
+  background: var(--color-primary-strong);
+  font-size: 0.68rem;
+}
+
+.chart-column:hover span {
+  display: block;
+}
+
+.chart-column-group > strong {
+  align-self: start;
+  padding-top: 6px;
+  color: var(--color-muted);
+  font-size: 0.68rem;
+  line-height: 1.1;
+}
+
+.chart-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  font-size: 0.85rem;
+}
+
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.auth-panel {
+  width: min(460px, 100%);
+}
+
+.approval-panel {
+  width: min(640px, 100%);
+  gap: 16px;
+}
+
+.approval-panel > p {
+  line-height: 1.55;
+}
+
+.approval-price {
+  color: var(--color-primary-strong);
+  font-size: 2rem;
+  font-weight: 800;
+}
+
+.approval-link-box {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+
+.approval-link-box input {
+  width: 100%;
+  min-width: 0;
+}
+
+.auth-panel h1 {
+  margin: 0;
+}
+
+.auth-form {
+  grid-template-columns: 1fr;
+}
+
+.weather-forecast {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.weather-day {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  padding: 12px;
+  background: var(--color-background);
+}
+
+.weather-day > span:not(.weather-temperature),
+.weather-day small {
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.weather-temperature {
+  color: var(--color-primary-strong);
+  font-size: 1.4rem;
+  font-weight: 900;
+}
+
+.payment-badge {
+  display: inline-flex;
+  border-radius: 999px;
+  padding: 5px 9px;
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+.payment-badge.pago {
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+
+@media (max-width: 680px) {
+  .finance-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .finance-metrics .metric-card strong {
+    font-size: 1.5rem;
+  }
+
+  .calendar-day {
+    min-height: 66px;
+    padding: 5px;
+  }
+
+  .calendar-day-count {
+    font-size: 0.68rem;
+  }
+
+  .schedule-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .chart-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .weather-forecast {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nav-user {
+    max-width: none;
+    padding: 10px 12px;
+  }
+}
+
+@media (min-width: 681px) and (max-width: 980px) {
+  .finance-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

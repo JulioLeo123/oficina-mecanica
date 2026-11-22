@@ -1,18 +1,32 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
+import { useAuth } from '../auth/useAuth';
 
 const navItems = [
   { to: '/', label: 'Dashboard' },
   { to: '/clientes', label: 'Clientes' },
   { to: '/veiculos', label: 'Veiculos' },
   { to: '/ordens-servico', label: 'Ordens de Servico' },
+  { to: '/calendario', label: 'Calendario' },
+  { to: '/financeiro', label: 'Financeiro' },
 ];
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+  const { signOut, session } = useAuth();
 
   function closeMenu() {
     setOpen(false);
+  }
+
+  async function handleSignOut() {
+    try {
+      setSignOutError('');
+      await signOut();
+    } catch (error) {
+      setSignOutError(error instanceof Error ? error.message : 'Nao foi possivel encerrar a sessao.');
+    }
   }
 
   return (
@@ -46,9 +60,12 @@ export default function Navbar() {
             {item.label}
           </NavLink>
         ))}
-        <span className="nav-link disabled">Calendario em breve</span>
-        <span className="nav-link disabled">Financeiro em breve</span>
+        {session?.user.email && <span className="nav-user">{session.user.email}</span>}
+        <button className="nav-link nav-logout" type="button" onClick={() => void handleSignOut()}>
+          Sair
+        </button>
       </nav>
+      {signOutError && <span className="nav-error" role="alert">{signOutError}</span>}
     </header>
   );
 }

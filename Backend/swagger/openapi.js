@@ -1,77 +1,20 @@
 const swaggerDefinition = {
   openapi: '3.0.3',
   info: {
-    title: '🔧 API — Sistema de Gestão de Oficina Mecânica',
+    title: 'Oficina Pro',
     version: '1.0.0',
-    description: `
-## Visão Geral
+    description: `## Teste um atendimento completo
 
-API REST completa para gerenciamento de uma **oficina mecânica**, desenvolvida com **Node.js + Express** e banco de dados **PostgreSQL via Supabase**.
+Abra a operação indicada, escolha o exemplo em **Examples**, ajuste os campos e clique em **Execute**. Confira o código em **Server response** e copie os identificadores em **Response body**.
 
-A API implementa o padrão **DAO (Data Access Object)** para separação de responsabilidades entre as camadas de acesso a dados e regras de negócio.
+1. **Verifique a conexão.** Execute **GET /api/health**. A resposta esperada é **200** com \`{"status":"ok"}\`.
+2. **Autorize sua sessão.** Entre no sistema com um usuário de teste. Na aba **Rede / Network** do navegador, abra a requisição **GET /api/clientes** ao visitar Clientes. Copie apenas o token do cabeçalho **Authorization**, após a palavra **Bearer**. No Swagger, clique em **Authorize**, cole o token e confirme. As operações usam o banco deste servidor.
+3. **Cadastre o cliente e o veículo.** Em **POST /api/clientes**, execute o exemplo “Cliente com todos os campos”. Copie o **id** da resposta **201** para **cliente_id** em **POST /api/veiculos**. Execute e guarde também o **id** do veículo.
+4. **Abra a OS.** Em **POST /api/ordens-servico**, selecione “Orçamento para aprovação · R$ 250”. Substitua **cliente_id** e **veiculo_id** pelos dois IDs obtidos. Guarde o **id** da OS retornado com **201**.
+5. **Teste a aprovação.** Use o ID da OS em **POST /api/ordens-servico/{id}/aprovacao-link**. Copie o **token** retornado para **GET /api/public/aprovacoes/{token}**. Depois execute **POST** no mesmo caminho com \`{"decisao":"aprovada"}\`. A decisão consome o link.
+6. **Confira o financeiro.** Em **PATCH /api/ordens-servico/{id}/status**, escolha “Finalizar serviço”. Em **GET /api/financeiro**, filtre por **tipo** igual a **ordem_servico** e procure o **ordem_servico_id** do teste. Com o schema atualizado, o valor cobrado será **250** e o pagamento estará **pendente**. Use o **id do lançamento** em **PATCH /api/financeiro/{id}/pagamento** para marcá-lo como pago.
 
----
-
-## Arquitetura
-
-\`\`\`
-server.js (Rotas Express)
-    └── models/ (Validação + Regras de Negócio)
-            └── dao/ (Acesso ao Banco de Dados via Supabase)
-\`\`\`
-
----
-
-## Entidades Principais
-
-| Entidade | Descrição |
-|---|---|
-| **Clientes** | Pessoas físicas ou jurídicas que utilizam a oficina |
-| **Veículos** | Automóveis vinculados a um cliente |
-| **Ordens de Serviço** | Registros de serviços realizados/em andamento |
-| **Financeiro** | Lançamentos de custos, receitas, pagamentos e resumo; sem estoque |
-
----
-
-## Fluxo de Status — Ordem de Serviço
-
-\`\`\`
-aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → finalizada
-                                           ↘ nao_aprovada
-\`\`\`
-
-| Status | Descrição |
-|---|---|
-| \`aberta\` | Ordem recém-criada, aguardando triagem |
-| \`diagnostico\` | Veículo em diagnóstico técnico |
-| \`orcamento_pendente\` | Orçamento enviado, aguardando aprovação do cliente |
-| \`aprovada\` | Orçamento aprovado pelo cliente |
-| \`nao_aprovada\` | Orçamento recusado pelo cliente |
-| \`em_execucao\` | Serviço em andamento |
-| \`finalizada\` | Serviço concluído |
-
----
-
-## Validações Globais
-
-- **IDs**: Formato UUID obrigatório
-- **Campos de texto obrigatórios**: Não podem ser vazios ou nulos
-- **Ano do veículo**: Entre 1886 e o ano atual + 1
-- **Status**: Deve ser um dos valores enumerados acima
-
----
-
-## Códigos de Resposta HTTP
-
-| Código | Significado |
-|---|---|
-| \`200\` | OK — Requisição bem-sucedida |
-| \`201\` | Created — Recurso criado com sucesso |
-| \`400\` | Bad Request — Dados inválidos ou ausentes |
-| \`404\` | Not Found — Recurso não encontrado |
-| \`409\` | Conflict — Violação de restrição de unicidade reportada pelo banco |
-| \`500\` | Internal Server Error — Erro inesperado no servidor |
-    `,
+Para repetir em um banco de testes limpo, exclua apenas os registros do seu teste, nesta ordem: lançamento, OS, veículo e cliente. [Abrir contrato OpenAPI em JSON](./openapi.json).`,
     license: {
       name: 'MIT',
       url: 'https://opensource.org/licenses/MIT',
@@ -79,8 +22,8 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
   },
   servers: [
     {
-      url: 'http://localhost:3001',
-      description: '🖥️ Servidor Local de Desenvolvimento',
+      url: '/',
+      description: 'Servidor desta documentação',
     },
   ],
   security: [{ BearerAuth: [] }],
@@ -120,7 +63,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
         type: 'http',
         scheme: 'bearer',
         bearerFormat: 'JWT',
-        description: 'Access token do Supabase Auth',
+        description: 'Cole apenas o access_token da sessão do usuário autenticado no Supabase.',
       },
     },
     schemas: {
@@ -394,6 +337,11 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
         type: 'object',
         required: ['status'],
         properties: {
+          valor_estimado: {
+            type: 'number',
+            minimum: 0,
+            description: 'Valor em reais, opcional na finalização. Se omitido, usa o orçamento da OS.',
+          },
           status: {
             type: 'string',
             description: 'Novo status para a ordem de serviço',
@@ -694,7 +642,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
             type: 'number',
             minimum: 0,
             readOnly: true,
-            description: 'Para lançamento de OS: soma automática de custo de peças e mão de obra',
+            description: 'Total calculado da OS, incluindo o valor sem detalhamento nas finalizações automáticas',
           },
           valor_avulso: {
             type: 'number',
@@ -717,6 +665,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
             type: 'object',
             required: ['id', 'status_pagamento', 'data'],
             properties: {
+              valor_sem_detalhamento: { type: 'number', minimum: 0, readOnly: true, description: 'Total do orçamento lançado automaticamente sem divisão de peças e mão de obra' },
               id: { type: 'string', format: 'uuid' },
               criado_em: { type: 'string', format: 'date-time' },
               atualizado_em: { type: 'string', format: 'date-time' },
@@ -758,6 +707,10 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
     },
 
     responses: {
+      Unauthorized: {
+        description: 'Sessão ausente, inválida ou expirada. Renove o token em Authorize.',
+        content: { 'application/json': { schema: { type: 'object', properties: { erro: { type: 'string' } } } } },
+      },
       BadRequest: {
         description: '**400 Bad Request** — Dados inválidos ou ausentes',
         content: {
@@ -817,6 +770,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
       get: {
         tags: ['Pacotes de Serviço'],
         summary: 'Listar pacotes ativos de serviço',
+        operationId: 'listarPacotes',
         responses: {
           200: {
             description: 'Pacotes ativos, incluindo os valores demonstrativos configurados',
@@ -826,22 +780,21 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
               },
             },
           },
-          401: { description: 'Sessao ausente ou invalida' },
         },
       },
     },
     '/api/weather/forecast': {
       get: {
         tags: ['Clima'],
-        summary: 'Consultar previsao do tempo para a oficina',
+        summary: 'Consultar previsão do tempo para a oficina',
+        operationId: 'consultarPrevisao',
         responses: {
           200: {
-            description: 'Previsao de cinco dias fornecida pelo OpenWeather',
+            description: 'Previsão de cinco dias fornecida pelo OpenWeather',
             content: { 'application/json': { schema: { $ref: '#/components/schemas/WeatherForecast' } } },
           },
-          401: { description: 'Sessao ausente ou invalida' },
           502: { description: 'Falha ao consultar o OpenWeather' },
-          503: { description: 'OPENWEATHER_API_KEY nao configurada' },
+          503: { description: 'OPENWEATHER_API_KEY não configurada' },
         },
       },
     },
@@ -849,8 +802,9 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
       get: {
         tags: ['Ordens de Serviço'],
         summary: 'Consultar orçamento por link temporário',
+        operationId: 'consultarAprovacao',
         security: [],
-        parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }],
+        parameters: [{ name: 'token', in: 'path', required: true, description: 'Token retornado ao gerar o link da OS. Válido por sete dias e até a decisão.', schema: { type: 'string', minLength: 43, maxLength: 43 } }],
         responses: {
           200: {
             description: 'Resumo do orçamento para o cliente',
@@ -862,8 +816,9 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
       post: {
         tags: ['Ordens de Serviço'],
         summary: 'Registrar aprovação ou recusa do orçamento',
+        operationId: 'responderAprovacao',
         security: [],
-        parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }],
+        parameters: [{ name: 'token', in: 'path', required: true, description: 'Token retornado ao gerar o link da OS. Válido por sete dias e até a decisão.', schema: { type: 'string', minLength: 43, maxLength: 43 } }],
         requestBody: {
           required: true,
           content: {
@@ -880,7 +835,14 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
           },
         },
         responses: {
-          200: { description: 'Decisão registrada' },
+          200: {
+            description: 'Decisão registrada',
+            content: { 'application/json': { schema: { type: 'object', properties: {
+              id: { type: 'string', format: 'uuid' },
+              status: { type: 'string', enum: ['aprovada', 'nao_aprovada'] },
+              aprovacao_decidida_em: { type: 'string', format: 'date-time' },
+            } } } },
+          },
           400: { $ref: '#/components/responses/BadRequest' },
           404: { $ref: '#/components/responses/NotFound' },
         },
@@ -1343,6 +1305,16 @@ A resposta inclui dados relacionados por **JOIN automático**:
             'application/json': {
               schema: { $ref: '#/components/schemas/OrdemServicoInput' },
               examples: {
+                orcamento: {
+                  summary: 'Orçamento para aprovação · R$ 250',
+                  value: {
+                    cliente_id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+                    veiculo_id: 'b2c3d4e5-f6a7-8901-bcde-f12345678901',
+                    descricao: 'Revisão de teste',
+                    valor_estimado: 250,
+                    status: 'orcamento_pendente',
+                  },
+                },
                 minimo: {
                   summary: 'Dados mínimos (status padrão: aberta)',
                   value: {
@@ -1372,6 +1344,7 @@ A resposta inclui dados relacionados por **JOIN automático**:
               },
             },
           },
+          422: { description: 'Finalização sem valor definido. Informe valor_estimado ou zero para serviço gratuito.' },
           400: { $ref: '#/components/responses/BadRequest' },
           500: { $ref: '#/components/responses/InternalError' },
         },
@@ -1432,6 +1405,7 @@ A resposta inclui dados relacionados por **JOIN automático**:
               },
             },
           },
+          422: { description: 'Finalização sem valor definido. Informe valor_estimado ou zero para serviço gratuito.' },
           400: { $ref: '#/components/responses/BadRequest' },
           404: { $ref: '#/components/responses/NotFound' },
           500: { $ref: '#/components/responses/InternalError' },
@@ -1464,7 +1438,7 @@ A resposta inclui dados relacionados por **JOIN automático**:
       patch: {
         tags: ['Ordens de Serviço'],
         summary: 'Atualizar status da ordem de serviço',
-        description: `Atualiza **apenas o status** de uma ordem de serviço sem modificar os demais campos.
+        description: `Ao finalizar, registra o valor da OS como pendente no financeiro. Uma OS sem orçamento pode receber o valor na mesma requisição. Valor zero indica serviço gratuito. Uma cobrança existente é preservada.
 
 Este endpoint é o método preferencial para **avançar o fluxo** de uma ordem de serviço.
 
@@ -1512,6 +1486,10 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
                   summary: 'Iniciar execução do serviço',
                   value: { status: 'em_execucao' },
                 },
+                finalizarComValor: {
+                  summary: 'Finalizar OS que ainda não tem valor',
+                  value: { status: 'finalizada', valor_estimado: 250 },
+                },
                 finalizada: {
                   summary: 'Finalizar serviço',
                   value: { status: 'finalizada' },
@@ -1549,6 +1527,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
               },
             },
           },
+          422: { description: 'Finalização sem valor definido. Informe valor_estimado ou zero para serviço gratuito.' },
           400: { $ref: '#/components/responses/BadRequest' },
           404: { $ref: '#/components/responses/NotFound' },
           500: { $ref: '#/components/responses/InternalError' },
@@ -1559,7 +1538,8 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
     '/api/ordens-servico/{id}/aprovacao-link': {
       post: {
         tags: ['Ordens de Serviço'],
-        summary: 'Gerar link temporario para aprovacao do orcamento',
+        summary: 'Gerar link temporário para aprovação do orçamento',
+        operationId: 'gerarLinkAprovacao',
         parameters: [{ $ref: '#/components/parameters/UuidId' }],
         responses: {
           201: {
@@ -1586,6 +1566,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
       get: {
         tags: ['Financeiro'],
         summary: 'Listar lançamentos financeiros',
+        operationId: 'listarLancamentos',
         parameters: [
           { name: 'inicio', in: 'query', schema: { type: 'string', format: 'date' } },
           { name: 'fim', in: 'query', schema: { type: 'string', format: 'date' } },
@@ -1608,21 +1589,13 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
       post: {
         tags: ['Financeiro'],
         summary: 'Criar lançamento financeiro',
+        operationId: 'criarLancamento',
         requestBody: {
           required: true,
           content: {
             'application/json': {
               schema: { $ref: '#/components/schemas/FinanceiroInput' },
-              example: {
-                ordem_servico_id: 'c3d4e5f6-a7b8-9012-cdef-123456789012',
-                tipo: 'ordem_servico',
-                descricao: 'Reparo de suspensão',
-                custo_pecas: 350,
-                valor_mao_obra: 280,
-                valor_cobrado: 950,
-                status_pagamento: 'pendente',
-                data: '2026-11-24',
-              },
+              example: { tipo: 'receita', descricao: 'Serviço avulso de teste', valor_avulso: 80, status_pagamento: 'pendente' },
             },
           },
         },
@@ -1631,6 +1604,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
             description: 'Lançamento criado',
             content: { 'application/json': { schema: { $ref: '#/components/schemas/Financeiro' } } },
           },
+          409: { description: 'A OS já possui lançamento financeiro principal.' },
           400: { $ref: '#/components/responses/BadRequest' },
           500: { $ref: '#/components/responses/InternalError' },
         },
@@ -1640,11 +1614,13 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
       get: {
         tags: ['Financeiro'],
         summary: 'Consultar resumo financeiro',
+        operationId: 'consultarResumo',
         description: 'Ganhos incluem valores cobrados em OS e receitas avulsas. Gastos incluem peças em OS e despesas avulsas. Mão de obra é apresentada separadamente como parte do valor cobrado. Valores pendentes incluem apenas ganhos não pagos.',
         parameters: [
           { name: 'inicio', in: 'query', schema: { type: 'string', format: 'date' } },
           { name: 'fim', in: 'query', schema: { type: 'string', format: 'date' } },
           { name: 'status_pagamento', in: 'query', schema: { type: 'string', enum: ['pendente', 'pago'] } },
+          { name: 'tipo', in: 'query', schema: { type: 'string', enum: ['ordem_servico', 'receita', 'despesa'] } },
         ],
         responses: {
           200: {
@@ -1660,6 +1636,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
       get: {
         tags: ['Financeiro'],
         summary: 'Consultar lançamento',
+        operationId: 'consultarLancamento',
         parameters: [{ $ref: '#/components/parameters/UuidId' }],
         responses: {
           200: { description: 'Lançamento', content: { 'application/json': { schema: { $ref: '#/components/schemas/Financeiro' } } } },
@@ -1669,10 +1646,11 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
       put: {
         tags: ['Financeiro'],
         summary: 'Atualizar lançamento',
+        operationId: 'atualizarLancamento',
         parameters: [{ $ref: '#/components/parameters/UuidId' }],
         requestBody: {
           required: true,
-          content: { 'application/json': { schema: { $ref: '#/components/schemas/FinanceiroInput' } } },
+          content: { 'application/json': { schema: { $ref: '#/components/schemas/FinanceiroInput' }, example: { tipo: 'receita', descricao: 'Serviço avulso revisado', valor_avulso: 85, status_pagamento: 'pendente' } } },
         },
         responses: {
           200: { description: 'Lançamento atualizado', content: { 'application/json': { schema: { $ref: '#/components/schemas/Financeiro' } } } },
@@ -1683,6 +1661,7 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
       delete: {
         tags: ['Financeiro'],
         summary: 'Remover lançamento',
+        operationId: 'removerLancamento',
         parameters: [{ $ref: '#/components/parameters/UuidId' }],
         responses: {
           200: { description: 'Lançamento removido', content: { 'application/json': { schema: { $ref: '#/components/schemas/Financeiro' } } } },
@@ -1694,10 +1673,11 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
       patch: {
         tags: ['Financeiro'],
         summary: 'Atualizar status de pagamento',
+        operationId: 'atualizarPagamento',
         parameters: [{ $ref: '#/components/parameters/UuidId' }],
         requestBody: {
           required: true,
-          content: { 'application/json': { schema: { $ref: '#/components/schemas/PagamentoInput' } } },
+          content: { 'application/json': { schema: { $ref: '#/components/schemas/PagamentoInput' }, example: { status_pagamento: 'pago' } } },
         },
         responses: {
           200: { description: 'Pagamento atualizado', content: { 'application/json': { schema: { $ref: '#/components/schemas/Financeiro' } } } },
@@ -1708,5 +1688,12 @@ aberta → diagnostico → orcamento_pendente → aprovada → em_execucao → f
     },
   },
 };
+
+// A autenticação é herdada globalmente, exceto nas operações explicitamente públicas.
+for (const path of Object.values(swaggerDefinition.paths)) {
+  for (const operation of Object.values(path)) {
+    if (!operation.security) operation.responses[401] = { $ref: '#/components/responses/Unauthorized' };
+  }
+}
 
 module.exports = swaggerDefinition;

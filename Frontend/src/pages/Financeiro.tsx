@@ -1,3 +1,4 @@
+import WorkspaceBanner from '../components/WorkspaceBanner';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import DataList, { type DataColumn } from '../components/DataList';
 import FormField from '../components/FormField';
@@ -9,29 +10,19 @@ import {
   criarLancamentoFinanceiro,
   getFinanceiro,
   getOrdensServico,
-  getResumoFinanceiro,
   removerLancamentoFinanceiro,
 } from '../services/api';
 import type {
   Feedback,
   LancamentoFinanceiro,
   OrdemServico,
-  ResumoFinanceiro,
   StatusPagamento,
 } from '../types';
 
 const today = new Date();
 const localToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-const initialSummary: ResumoFinanceiro = {
-  total_ganhos: 0,
-  total_gastos: 0,
-  total_mao_obra: 0,
-  lucro_liquido: 0,
-  pendente_receber: 0,
-};
-
 const initialForm = {
-  tipo: 'ordem_servico',
+  tipo: 'receita',
   ordem_servico_id: '',
   descricao: '',
   custo_pecas: '',
@@ -46,18 +37,16 @@ function currency(value: number | string) {
   return Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
-function dateRange(month: string) {
-  if (!month) return { inicio: '', fim: '' };
-  const [year, monthNumber] = month.split('-').map(Number);
-  const end = new Date(year, monthNumber, 0).getDate();
-  return {
-    inicio: `${year}-${String(monthNumber).padStart(2, '0')}-01`,
-    fim: `${year}-${String(monthNumber).padStart(2, '0')}-${String(end).padStart(2, '0')}`,
-  };
+function incomeOf(item: LancamentoFinanceiro) {
+  return Number(item.tipo === 'ordem_servico' ? item.valor_cobrado : item.tipo === 'receita' ? item.valor_avulso : 0);
+}
+
+function costOf(item: LancamentoFinanceiro) {
+  return Number(item.tipo === 'ordem_servico' ? item.custo_pecas : item.tipo === 'despesa' ? item.valor_avulso : 0);
 }
 
 function tipoLabel(tipo: LancamentoFinanceiro['tipo']) {
-  if (tipo === 'ordem_servico') return 'Ordem de servico';
+  if (tipo === 'ordem_servico') return 'Ordem de serviço';
   return tipo === 'receita' ? 'Receita avulsa' : 'Despesa avulsa';
 }
 
@@ -78,11 +67,11 @@ function startOfWeek(value: Date) {
 }
 
 export default function Financeiro() {
-  const [lancamentos, setLancamentos] = useState<LancamentoFinanceiro[]>([]);
-  const [chartLancamentos, setChartLancamentos] = useState<LancamentoFinanceiro[]>([]);
+  const [showReport, setShowReport] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [ready, setReady] = useState(false);
   const [todosLancamentos, setTodosLancamentos] = useState<LancamentoFinanceiro[]>([]);
   const [ordens, setOrdens] = useState<OrdemServico[]>([]);
-  const [summary, setSummary] = useState(initialSummary);
   const [form, setForm] = useState(initialForm);
   const [month, setMonth] = useState(() => `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`);
   const [statusFilter, setStatusFilter] = useState('');
@@ -94,26 +83,25 @@ export default function Financeiro() {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
-  const range = useMemo(() => dateRange(month), [month]);
+  const monthly = todosLancamentos.filter(item => item.data.startsWith(month + '-'));
+  const lancamentos = monthly.filter(item => !statusFilter || item.status_pagamento === statusFilter);
+  const monthLabel = parseLocalDate(month + '-01').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const totals = monthly.reduce((sum, item) => {
+    const income = Math.round(incomeOf(item) * 100);
+    sum.income += income;
+    sum.cost += Math.round(costOf(item) * 100);
+    sum.labor += Math.round(Number(item.valor_mao_obra) * 100);
+    if (item.status_pagamento === 'pendente') sum.pending += income;
+    return sum;
+  }, { income: 0, cost: 0, labor: 0, pending: 0 });
 
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const filters = {
-        ...range,
-        status_pagamento: statusFilter as '' | StatusPagamento,
-      };
-      const [lancamentosData, chartLancamentosData, todosLancamentosData, summaryData, ordensData] = await Promise.all([
-        getFinanceiro(filters),
-        getFinanceiro({ status_pagamento: statusFilter as '' | StatusPagamento }),
-        getFinanceiro(),
-        getResumoFinanceiro(filters),
-        getOrdensServico(),
-      ]);
-      setLancamentos(lancamentosData);
-      setChartLancamentos(chartLancamentosData);
-      setTodosLancamentos(todosLancamentosData);
-      setSummary(summaryData);
+      setReady(false);
+      const [entries, ordensData] = await Promise.all([getFinanceiro(), getOrdensServico()]);
+      setTodosLancamentos(entries);
+      setReady(true);
       setOrdens(ordensData);
     } catch (error) {
       setFeedback({
@@ -123,7 +111,7 @@ export default function Financeiro() {
     } finally {
       setLoading(false);
     }
-  }, [range, statusFilter]);
+  }, []);
 
   useEffect(() => {
     void Promise.resolve().then(loadData);
@@ -203,7 +191,7 @@ export default function Financeiro() {
     }
 
     const bucketMap = new Map(buckets.map((bucket) => [bucket.key, bucket]));
-    chartLancamentos.forEach((item) => {
+    todosLancamentos.forEach((item) => {
       const date = parseLocalDate(item.data);
       let key: string;
       if (chartPeriod === 'dia') key = item.data;
@@ -213,22 +201,12 @@ export default function Financeiro() {
 
       const bucket = bucketMap.get(key);
       if (!bucket) return;
-      const ganhos = item.tipo === 'ordem_servico'
-        ? Number(item.valor_cobrado)
-        : item.tipo === 'receita'
-          ? Number(item.valor_avulso)
-          : 0;
-      const gastos = item.tipo === 'ordem_servico'
-        ? Number(item.custo_pecas)
-        : item.tipo === 'despesa'
-          ? Number(item.valor_avulso)
-          : 0;
-      bucket.ganhos += ganhos;
-      bucket.gastos += gastos;
+      bucket.ganhos += incomeOf(item);
+      bucket.gastos += costOf(item);
     });
 
     return buckets;
-  }, [chartLancamentos, chartPeriod, chartReference]);
+  }, [todosLancamentos, chartPeriod, chartReference]);
 
   const chartMax = Math.max(
     1,
@@ -240,7 +218,7 @@ export default function Financeiro() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (form.tipo === 'ordem_servico' && !form.ordem_servico_id) {
-      setFeedback({ type: 'error', text: 'Selecione uma ordem de servico da lista.' });
+      setFeedback({ type: 'error', text: 'Selecione uma ordem de serviço da lista.' });
       return;
     }
     try {
@@ -256,9 +234,12 @@ export default function Financeiro() {
         status_pagamento: form.status_pagamento,
         data: form.data,
       });
+      setMonth(form.data.slice(0, 7));
+      setStatusFilter('');
+      setShowForm(false);
       setForm(initialForm);
       setPage(1);
-      setFeedback({ type: 'success', text: 'Lancamento financeiro registrado.' });
+      setFeedback({ type: 'success', text: 'Lançamento financeiro registrado.' });
       await loadData();
     } catch (error) {
       setFeedback({
@@ -290,7 +271,7 @@ export default function Financeiro() {
     if (!window.confirm(`Remover o lancamento "${item.descricao || 'sem descricao'}"?`)) return;
     try {
       await removerLancamentoFinanceiro(item.id);
-      setFeedback({ type: 'success', text: 'Lancamento removido.' });
+      setFeedback({ type: 'success', text: 'Lançamento removido.' });
       await loadData();
     } catch (error) {
       setFeedback({
@@ -304,7 +285,7 @@ export default function Financeiro() {
     { key: 'data', header: 'Data', render: (item) => new Date(`${item.data}T12:00:00`).toLocaleDateString('pt-BR') },
     {
       key: 'tipo',
-      header: 'Lancamento',
+      header: 'Lançamento',
       render: (item) => (
         <div>
           <strong>{tipoLabel(item.tipo)}</strong>
@@ -322,8 +303,10 @@ export default function Financeiro() {
     {
       key: 'valores',
       header: 'Valores',
-      render: (item) => item.tipo === 'ordem_servico'
-        ? `Pecas ${currency(item.custo_pecas)} · Mao de obra ${currency(item.valor_mao_obra)} · Cobrado ${currency(item.valor_cobrado)}`
+      render: (item) => Number(item.valor_sem_detalhamento) > 0
+        ? `Total da OS ${currency(item.valor_cobrado)}`
+        : item.tipo === 'ordem_servico'
+        ? `Peças ${currency(item.custo_pecas)} · Mão de obra ${currency(item.valor_mao_obra)} · Cobrado ${currency(item.valor_cobrado)}`
         : currency(item.valor_avulso),
     },
     {
@@ -337,7 +320,7 @@ export default function Financeiro() {
     },
     {
       key: 'acoes',
-      header: 'Acoes',
+      header: 'Ações',
       render: (item) => (
         <div className="table-actions">
           <button type="button" className="button primary" onClick={() => void togglePayment(item)}>
@@ -354,52 +337,217 @@ export default function Financeiro() {
   const currentPage = Math.min(page, Math.max(1, Math.ceil(lancamentos.length / 20)));
   const currentEntries = lancamentos.slice((currentPage - 1) * 20, currentPage * 20);
 
+  const metrics = [
+    ['Resultado do mês', totals.income - totals.cost],
+    ['Receitas lançadas', totals.income],
+    ['Peças e despesas', totals.cost],
+    ['A receber', totals.pending],
+  ] as const;
+  const cards = <div className="monthly-metrics">{metrics.map(([label, cents]) => (
+    <article className="metric-card" key={label}><span>{label}</span><strong>{ready ? currency(cents / 100) : '—'}</strong></article>
+  ))}</div>;
+
+  if (showReport) return (
+    <article className="monthly-report content-panel">
+      <div className="report-actions"><button className="button secondary" onClick={() => setShowReport(false)}>Voltar ao financeiro</button>
+        <button className="button primary" onClick={() => window.print()}>Imprimir relatório</button></div>
+      <header><p className="eyebrow">Financeiro da oficina</p><h1>Relatório mensal</h1><h2>{monthLabel}</h2></header>
+      {cards}
+      <p>Mão de obra lançada em OS <strong>{currency(totals.labor / 100)}</strong></p>
+      <div className="report-table"><table><caption>Lançamentos do mês ({monthly.length})</caption><thead><tr>
+        <th>Data</th><th>Lançamento</th><th>Pagamento</th><th>Receita</th><th>Custo</th>
+      </tr></thead><tbody>{monthly.map(item => <tr key={item.id}>
+        <td data-label="Data">{parseLocalDate(item.data).toLocaleDateString('pt-BR')}</td>
+        <td data-label="Lançamento"><strong>{tipoLabel(item.tipo)}</strong><br/>{[item.descricao, ordensPorId.get(String(item.ordem_servico_id))?.veiculos?.placa].filter(Boolean).join(' · ')}</td>
+        <td data-label="Pagamento">{item.status_pagamento === 'pago' ? 'Pago' : 'Pendente'}</td>
+        <td data-label="Receita">{currency(incomeOf(item))}</td><td data-label="Custo">{currency(costOf(item))}</td>
+      </tr>)}</tbody></table></div>
+      {monthly.length === 0 && <p>Nenhum lançamento neste mês.</p>}
+    </article>
+  );
+
   return (
-    <div className="page">
-      <section className="page-header">
-        <p className="eyebrow">Controle financeiro</p>
-        <h1>Financeiro</h1>
-        <p>Registre custos sob demanda, mao de obra, faturamento e despesas avulsas. Sem controle de estoque.</p>
-      </section>
-
+    <div className="page finance-page">
+      <WorkspaceBanner section="Gestão da oficina" title="Financeiro">
+        <button className="button banner-action" aria-expanded={showForm} onClick={() => setShowForm(!showForm)}>{showForm ? 'Fechar formulário' : '+ Lançamento avulso'}</button>
+      </WorkspaceBanner>
       {feedback && <div className={`feedback ${feedback.type}`} role="status">{feedback.text}</div>}
-
-      <section className="metric-grid finance-metrics" aria-label="Resumo financeiro">
-        <article className="metric-card"><span>Ganhos / faturamento</span><strong>{currency(summary.total_ganhos)}</strong></article>
-        <article className="metric-card"><span>Gastos com consertos/pecas</span><strong>{currency(summary.total_gastos)}</strong></article>
-        <article className="metric-card"><span>Total em mao de obra</span><strong>{currency(summary.total_mao_obra)}</strong></article>
-        <article className="metric-card"><span>Lucro liquido</span><strong>{currency(summary.lucro_liquido)}</strong></article>
-        <article className="metric-card"><span>Pendente a receber</span><strong>{currency(summary.pendente_receber)}</strong></article>
+      <section className="content-panel">
+        <div className="section-heading finance-heading"><div><h2>Resumo mensal</h2><p>OS finalizadas entram automaticamente como valores a receber.</p></div>
+          <FormField id="financeiro-mes" label="Mês de referência" type="month" value={month} onChange={event => {
+            if (event.target.value) { setMonth(event.target.value); setPage(1); }
+          }} /></div>
+        {cards}
+        <div className="report-actions"><span>Mão de obra em OS <strong>{ready ? currency(totals.labor / 100) : '—'}</strong></span>
+          <button className="button secondary" disabled={!ready || loading} onClick={() => setShowReport(true)}>Gerar relatório mensal</button></div>
       </section>
+      {showForm && <section className="content-panel">
+        <div className="section-heading">
+          <div>
+            <h2>Novo lançamento</h2>
+            <p>A finalização da OS gera a cobrança automaticamente. Use este formulário para valores avulsos ou para detalhar uma OS antes da finalização.</p>
+          </div>
+        </div>
+        <form className="form-grid" onSubmit={submit}>
+          <SelectField
+            id="financeiro-tipo"
+            label="Tipo de lançamento"
+            value={form.tipo}
+            onChange={(event) => setForm((current) => ({
+              ...current,
+              tipo: event.target.value,
+              ordem_servico_id: '',
+            }))}
+          >
+            <option value="ordem_servico">OS com peças e mão de obra</option>
+            <option value="receita">Receita avulsa</option>
+            <option value="despesa">Despesa avulsa</option>
+          </SelectField>
+          <SearchableSelect
+            id="financeiro-os"
+            label={form.tipo === 'ordem_servico' ? 'Ordem de serviço' : 'Vincular OS (opcional)'}
+            value={form.ordem_servico_id}
+            options={ordemOptions}
+            onChange={(ordem_servico_id) => setForm((current) => ({ ...current, ordem_servico_id }))}
+            placeholder="Pesquise por cliente, placa ou descrição"
+            required={form.tipo === 'ordem_servico'}
+          />
+          <FormField
+            id="financeiro-descricao"
+            label="Descrição"
+            value={form.descricao}
+            onChange={(event) => setForm((current) => ({ ...current, descricao: event.target.value }))}
+          />
+          {form.tipo === 'ordem_servico' ? (
+            <>
+              <FormField
+                id="financeiro-pecas"
+                label="Custo de peças/conserto (R$)"
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.custo_pecas}
+                onChange={(event) => setForm((current) => ({ ...current, custo_pecas: event.target.value }))}
+              />
+              <FormField
+                id="financeiro-mao-obra"
+                label="Valor de mão de obra (R$)"
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.valor_mao_obra}
+                onChange={(event) => setForm((current) => ({ ...current, valor_mao_obra: event.target.value }))}
+              />
+              <FormField
+                id="financeiro-cobrado"
+                label="Total cobrado do cliente (R$)"
+                type="number"
+                min="0"
+                step="0.01"
+                value={valorCobradoAutomatico}
+                readOnly
+                aria-description="Calculado automaticamente pela soma do custo de pecas e da mao de obra"
+              />
+            </>
+          ) : (
+            <FormField
+              id="financeiro-avulso"
+              label={form.tipo === 'receita' ? 'Valor da receita (R$)' : 'Valor da despesa (R$)'}
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={form.valor_avulso}
+              onChange={(event) => setForm((current) => ({ ...current, valor_avulso: event.target.value }))}
+              required
+            />
+          )}
+          <SelectField
+            id="financeiro-status"
+            label="Status do pagamento"
+            value={form.status_pagamento}
+            onChange={(event) => setForm((current) => ({
+              ...current,
+              status_pagamento: event.target.value as StatusPagamento,
+            }))}
+          >
+            <option value="pendente">Pendente</option>
+            <option value="pago">Pago</option>
+          </SelectField>
+          <FormField
+            id="financeiro-data"
+            label="Data do lançamento"
+            type="date"
+            value={form.data}
+            onChange={(event) => setForm((current) => ({ ...current, data: event.target.value }))}
+            required
+          />
+          <button className="button primary" type="submit" disabled={saving}>
+            {saving ? 'Salvando...' : 'Registrar lançamento'}
+          </button>
+        </form>
+      </section>}
 
       <section className="content-panel">
         <div className="section-heading">
           <div>
+            <h2>Lançamentos do mês</h2>
+            <p>{lancamentos.length} lançamentos no filtro atual.</p>
+          </div>
+        </div>
+        <div className="finance-filters">
+          <SelectField
+            id="financeiro-filtro-status"
+            label="Status de pagamento"
+            value={statusFilter}
+            onChange={(event) => {
+              setStatusFilter(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">Todos</option>
+            <option value="pendente">Pendente</option>
+            <option value="pago">Pago</option>
+          </SelectField>
+        </div>
+        <DataList
+          columns={columns}
+          data={currentEntries}
+          getKey={(item) => item.id}
+          emptyMessage="Nenhum lançamento encontrado para o período."
+          loading={loading}
+        />
+        {!loading && (
+          <Pagination page={currentPage} totalItems={lancamentos.length} onPageChange={setPage} />
+        )}
+      </section>
+      <details className="content-panel chart-disclosure"><summary>Comparar períodos no gráfico</summary>
+        <div className="section-heading">
+          <div>
             <h2>Ganhos e gastos</h2>
-            <p>Grafico por periodo. Role horizontalmente para visualizar todas as colunas.</p>
+            <p>Gráfico por período. Role horizontalmente para visualizar todas as colunas.</p>
           </div>
           <div className="chart-filters">
             <SelectField
               id="financeiro-grafico-periodo"
-              label="Visualizacao"
+              label="Visualização"
               value={chartPeriod}
               onChange={(event) => setChartPeriod(event.target.value as 'dia' | 'semana' | 'mes' | 'ano')}
             >
               <option value="dia">Por dia</option>
               <option value="semana">Por semana</option>
-              <option value="mes">Por mes</option>
+              <option value="mes">Por mês</option>
               <option value="ano">Por ano</option>
             </SelectField>
             <FormField
               id="financeiro-grafico-data"
-              label="Data de referencia"
+              label="Data de referência"
               type="date"
               value={chartReference}
               onChange={(event) => setChartReference(event.target.value)}
             />
           </div>
         </div>
-        <div className="chart-scroll" aria-label="Grafico de ganhos e gastos">
+        <div className="chart-scroll" aria-label="Gráfico de ganhos e gastos">
           <div className="chart-legend">
             <span><i className="legend-dot ganhos" />Ganhos</span>
             <span><i className="legend-dot gastos" />Gastos</span>
@@ -446,157 +594,8 @@ export default function Financeiro() {
             </div>
           )}
         </div>
-      </section>
+      </details>
 
-      <section className="content-panel">
-        <div className="section-heading">
-          <div>
-            <h2>Novo lancamento</h2>
-            <p>Registre os custos e valores cobrados da OS ou uma receita/despesa adicional.</p>
-          </div>
-        </div>
-        <form className="form-grid" onSubmit={submit}>
-          <SelectField
-            id="financeiro-tipo"
-            label="Tipo de lancamento"
-            value={form.tipo}
-            onChange={(event) => setForm((current) => ({
-              ...current,
-              tipo: event.target.value,
-              ordem_servico_id: '',
-            }))}
-          >
-            <option value="ordem_servico">Lancamento de OS</option>
-            <option value="receita">Receita avulsa</option>
-            <option value="despesa">Despesa avulsa</option>
-          </SelectField>
-          <SearchableSelect
-            id="financeiro-os"
-            label={form.tipo === 'ordem_servico' ? 'Ordem de servico' : 'Vincular OS (opcional)'}
-            value={form.ordem_servico_id}
-            options={ordemOptions}
-            onChange={(ordem_servico_id) => setForm((current) => ({ ...current, ordem_servico_id }))}
-            placeholder="Pesquise por cliente, placa ou descricao"
-            required={form.tipo === 'ordem_servico'}
-          />
-          <FormField
-            id="financeiro-descricao"
-            label="Descricao"
-            value={form.descricao}
-            onChange={(event) => setForm((current) => ({ ...current, descricao: event.target.value }))}
-          />
-          {form.tipo === 'ordem_servico' ? (
-            <>
-              <FormField
-                id="financeiro-pecas"
-                label="Custo de pecas/conserto (R$)"
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.custo_pecas}
-                onChange={(event) => setForm((current) => ({ ...current, custo_pecas: event.target.value }))}
-              />
-              <FormField
-                id="financeiro-mao-obra"
-                label="Valor de mao de obra (R$)"
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.valor_mao_obra}
-                onChange={(event) => setForm((current) => ({ ...current, valor_mao_obra: event.target.value }))}
-              />
-              <FormField
-                id="financeiro-cobrado"
-                label="Total cobrado do cliente (R$)"
-                type="number"
-                min="0"
-                step="0.01"
-                value={valorCobradoAutomatico}
-                readOnly
-                aria-description="Calculado automaticamente pela soma do custo de pecas e da mao de obra"
-              />
-            </>
-          ) : (
-            <FormField
-              id="financeiro-avulso"
-              label={form.tipo === 'receita' ? 'Valor da receita (R$)' : 'Valor da despesa (R$)'}
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={form.valor_avulso}
-              onChange={(event) => setForm((current) => ({ ...current, valor_avulso: event.target.value }))}
-              required
-            />
-          )}
-          <SelectField
-            id="financeiro-status"
-            label="Status do pagamento"
-            value={form.status_pagamento}
-            onChange={(event) => setForm((current) => ({
-              ...current,
-              status_pagamento: event.target.value as StatusPagamento,
-            }))}
-          >
-            <option value="pendente">Pendente</option>
-            <option value="pago">Pago</option>
-          </SelectField>
-          <FormField
-            id="financeiro-data"
-            label="Data do lancamento"
-            type="date"
-            value={form.data}
-            onChange={(event) => setForm((current) => ({ ...current, data: event.target.value }))}
-            required
-          />
-          <button className="button primary" type="submit" disabled={saving}>
-            {saving ? 'Salvando...' : 'Registrar lancamento'}
-          </button>
-        </form>
-      </section>
-
-      <section className="content-panel">
-        <div className="section-heading">
-          <div>
-            <h2>Historico financeiro</h2>
-            <p>{lancamentos.length} lancamentos no filtro atual.</p>
-          </div>
-        </div>
-        <div className="finance-filters">
-          <FormField
-            id="financeiro-mes"
-            label="Mes de referencia"
-            type="month"
-            value={month}
-            onChange={(event) => {
-              setMonth(event.target.value);
-              setPage(1);
-            }}
-          />
-          <SelectField
-            id="financeiro-filtro-status"
-            label="Status de pagamento"
-            value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">Todos</option>
-            <option value="pendente">Pendente</option>
-            <option value="pago">Pago</option>
-          </SelectField>
-        </div>
-        <DataList
-          columns={columns}
-          data={currentEntries}
-          getKey={(item) => item.id}
-          emptyMessage="Nenhum lancamento encontrado para o periodo."
-          loading={loading}
-        />
-        {!loading && (
-          <Pagination page={currentPage} totalItems={lancamentos.length} onPageChange={setPage} />
-        )}
-      </section>
     </div>
   );
 }

@@ -102,6 +102,7 @@ export interface LancamentoFinanceiro {
   custo_pecas: number;
   valor_mao_obra: number;
   valor_cobrado: number;
+  valor_sem_detalhamento?: number;
   valor_avulso: number;
   status_pagamento: StatusPagamento;
   data: string;

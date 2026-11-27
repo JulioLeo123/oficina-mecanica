@@ -179,6 +179,8 @@ create table if not exists financeiro (
 );
 
 alter table financeiro alter column descricao drop not null;
+alter table financeiro add column if not exists valor_sem_detalhamento numeric(12,2)
+    not null default 0 check (valor_sem_detalhamento >= 0);
 
 create index if not exists idx_financeiro_ordem_servico on financeiro(ordem_servico_id);
 create index if not exists idx_financeiro_data on financeiro(data);
@@ -221,8 +223,9 @@ returns trigger as $$
 begin
     if new.tipo = 'ordem_servico' then
         new.valor_avulso = 0;
-        new.valor_cobrado = coalesce(new.custo_pecas, 0) + coalesce(new.valor_mao_obra, 0);
+        new.valor_cobrado = coalesce(new.custo_pecas, 0) + coalesce(new.valor_mao_obra, 0) + new.valor_sem_detalhamento;
     else
+        new.valor_sem_detalhamento = 0;
         new.custo_pecas = 0;
         new.valor_mao_obra = 0;
         new.valor_cobrado = 0;
@@ -236,6 +239,32 @@ drop trigger if exists calcular_financeiro_os on financeiro;
 create trigger calcular_financeiro_os
 before insert or update on financeiro
 for each row execute function trg_calcular_financeiro_os();
+
+-- Finalização e cobrança fazem parte da mesma transação.
+create or replace function trg_faturar_os_finalizada()
+returns trigger language plpgsql set search_path = public as $$
+begin
+    if tg_op = 'UPDATE' and old.status = 'finalizada' then return new; end if;
+
+    if exists (select 1 from financeiro where ordem_servico_id = new.id and tipo = 'ordem_servico') then
+        return new;
+    end if;
+    if new.valor_estimado is null then
+        raise exception using errcode = 'PT422', message = 'Informe o valor da OS para finalizar. Use zero para um serviço sem cobrança.';
+    end if;
+    if new.valor_estimado > 0 then
+        insert into financeiro (ordem_servico_id, tipo, descricao, valor_sem_detalhamento, status_pagamento, data)
+        values (new.id, 'ordem_servico', coalesce(new.descricao, new.pacote_nome, 'Serviço de oficina'),
+                new.valor_estimado, 'pendente', (now() at time zone 'America/Sao_Paulo')::date)
+        on conflict (ordem_servico_id) where tipo = 'ordem_servico' do nothing;
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists faturar_os_finalizada on ordens_servico;
+create trigger faturar_os_finalizada after insert or update of status on ordens_servico
+for each row when (new.status = 'finalizada') execute function trg_faturar_os_finalizada();
 
 alter table clientes enable row level security;
 alter table veiculos enable row level security;

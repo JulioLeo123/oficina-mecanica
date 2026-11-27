@@ -8,6 +8,9 @@ Frontend/node_modules/
 *.env
 Backend/.env
 Frontend/.env
+.env.*
+!.env.example
+.vercel/
 
 # Builds e caches
 dist/
@@ -28,3 +31,6 @@ yarn-error.log*
 Thumbs.db
 .vscode/
 .idea/
+
+.vercel
+.env*

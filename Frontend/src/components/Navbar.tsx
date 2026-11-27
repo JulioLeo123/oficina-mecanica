@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
+import WeatherStrip from './WeatherStrip';
 import { useAuth } from '../auth/useAuth';
 
 const navItems = [
-  { to: '/', label: 'Dashboard' },
+  { to: '/', label: 'Painel' },
   { to: '/clientes', label: 'Clientes' },
-  { to: '/veiculos', label: 'Veiculos' },
-  { to: '/ordens-servico', label: 'Ordens de Servico' },
-  { to: '/calendario', label: 'Calendario' },
+  { to: '/veiculos', label: 'Veículos' },
+  { to: '/ordens-servico', label: 'Ordens de serviço' },
+  { to: '/calendario', label: 'Calendário' },
   { to: '/financeiro', label: 'Financeiro' },
 ];
 
@@ -31,15 +32,16 @@ export default function Navbar() {
 
   return (
     <header className="navbar">
-      <NavLink to="/" className="brand" onClick={closeMenu}>
-        <span className="brand-mark">OP</span>
+      <NavLink to="/" aria-label="Oficina Pro" className="brand" onClick={closeMenu}>
+        <img className="brand-mark" src={`${import.meta.env.BASE_URL}oficina-pro.svg`} width="40" height="40" alt="" />
         <span>Oficina Pro</span>
       </NavLink>
+      <WeatherStrip />
 
       <button
         className="menu-toggle"
         type="button"
-        aria-label="Abrir menu de navegacao"
+        aria-label="Abrir menu de navegação"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
@@ -48,7 +50,7 @@ export default function Navbar() {
         <span />
       </button>
 
-      <nav className={`nav-links ${open ? 'is-open' : ''}`} aria-label="Navegacao principal">
+      <nav className={`nav-links ${open ? 'is-open' : ''}`} aria-label="Navegação principal">
         {navItems.map((item) => (
           <NavLink
             key={item.to}

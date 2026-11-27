@@ -1,7 +1,9 @@
+import WorkspaceBanner from '../components/WorkspaceBanner';
 import { useEffect, useState, type FormEvent } from 'react';
-import DataList, { type DataColumn } from '../components/DataList';
+import type { DataColumn } from '../components/DataList';
+import DirectoryList from '../components/DirectoryList';
+import { registrationDateColumn } from '../utils/registrationDate';
 import FormField from '../components/FormField';
-import Pagination from '../components/Pagination';
 import { atualizarCliente, criarCliente, getClientes, removerCliente } from '../services/api';
 import type { Cliente, Feedback } from '../types';
 
@@ -13,6 +15,7 @@ const initialForm = {
 
 export default function Clientes() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(initialForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -48,6 +51,7 @@ export default function Clientes() {
       else await atualizarCliente(editingId, payload);
       setForm(initialForm);
       setEditingId(null);
+      setShowForm(false);
       setPage(1);
       setFeedback({
         type: 'success',
@@ -65,6 +69,8 @@ export default function Clientes() {
   }
 
   function startEditing(cliente: Cliente) {
+    setShowForm(true);
+    window.scrollTo({ top: 0 });
     setEditingId(cliente.id);
     setForm({
       nome: cliente.nome,
@@ -88,12 +94,13 @@ export default function Clientes() {
   }
 
   const columns: DataColumn<Cliente>[] = [
-    { key: 'nome', header: 'Nome', render: (cliente) => <strong>{cliente.nome}</strong> },
-    { key: 'telefone', header: 'Telefone', render: (cliente) => cliente.telefone },
-    { key: 'email', header: 'E-mail', render: (cliente) => cliente.email || 'Nao informado' },
+    { key: 'nome', header: 'Nome', sortValue: cliente => cliente.nome, render: (cliente) => <strong>{cliente.nome}</strong> },
+    { key: 'telefone', header: 'Telefone', sortValue: cliente => cliente.telefone.replace(/\D/g, ''), render: (cliente) => cliente.telefone },
+    { key: 'email', header: 'E-mail', sortValue: cliente => cliente.email || null, render: (cliente) => cliente.email || 'Não informado' },
+    registrationDateColumn,
     {
       key: 'acoes',
-      header: 'Acoes',
+      header: 'Ações',
       render: (cliente) => (
         <div className="table-actions">
           <button type="button" className="button secondary" onClick={() => startEditing(cliente)}>
@@ -106,24 +113,22 @@ export default function Clientes() {
       ),
     },
   ];
-  const currentPage = Math.min(page, Math.max(1, Math.ceil(clientes.length / 20)));
-  const paginatedClientes = clientes.slice((currentPage - 1) * 20, currentPage * 20);
-
   return (
-    <div className="page">
-      <section className="page-header">
-        <p className="eyebrow">Cadastro e relacionamento</p>
-        <h1>Clientes</h1>
-        <p>Registre os proprietarios e mantenha os contatos disponiveis para novas OS.</p>
-      </section>
+    <div className="page directory-page">
+      <WorkspaceBanner section="Cadastro e relacionamento" title="Clientes">
+        <button type="button" className="button banner-action" disabled={saving} aria-expanded={showForm}
+          onClick={() => setShowForm(!showForm)}>
+          {showForm ? 'Fechar formulário' : editingId !== null ? 'Continuar edição' : '+ Novo cliente'}
+        </button>
+      </WorkspaceBanner>
 
-      {feedback && <div className={`feedback ${feedback.type}`}>{feedback.text}</div>}
+      {feedback && <div role="status" className={`feedback ${feedback.type}`}>{feedback.text}</div>}
 
-      <section className="content-panel">
+      {showForm && <section className="content-panel">
         <div className="section-heading">
           <div>
             <h2>{editingId === null ? 'Novo cliente' : 'Editar cliente'}</h2>
-            <p>Nome e telefone sao obrigatorios para manter o contrato da API.</p>
+            <p>Nome e telefone são obrigatórios.</p>
           </div>
         </div>
 
@@ -152,38 +157,22 @@ export default function Clientes() {
             onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
           />
           <button className="button primary" type="submit" disabled={saving}>
-            {saving ? 'Salvando...' : editingId === null ? 'Cadastrar cliente' : 'Salvar alteracoes'}
+            {saving ? 'Salvando...' : editingId === null ? 'Cadastrar cliente' : 'Salvar alterações'}
           </button>
           {editingId !== null && (
             <button
               className="button secondary"
               type="button"
-              onClick={() => { setEditingId(null); setForm(initialForm); }}
+              onClick={() => { setShowForm(false); setEditingId(null); setForm(initialForm); }}
             >
-              Cancelar edicao
+              Cancelar edição
             </button>
           )}
         </form>
-      </section>
+      </section>}
 
-      <section className="content-panel">
-        <div className="section-heading">
-          <div>
-            <h2>Clientes cadastrados</h2>
-          </div>
-          <span className="panel-count">{clientes.length} registros</span>
-        </div>
-        <DataList
-          columns={columns}
-          data={paginatedClientes}
-          getKey={(cliente) => cliente.id}
-          emptyMessage="Nenhum cliente cadastrado ainda."
-          loading={loading}
-        />
-        {!loading && (
-          <Pagination page={currentPage} totalItems={clientes.length} onPageChange={setPage} />
-        )}
-      </section>
+      <DirectoryList title="Clientes cadastrados" columns={columns} data={clientes}
+        emptyMessage="Nenhum cliente cadastrado ainda." loading={loading} page={page} onPageChange={setPage} />
     </div>
   );
 }

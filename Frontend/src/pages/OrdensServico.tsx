@@ -1,10 +1,13 @@
+import { alterarStatusOrdem } from '../utils/alterarStatusOrdem';
+import WorkspaceBanner from '../components/WorkspaceBanner';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import SearchableSelect from '../components/SearchableSelect';
 import FormField from '../components/FormField';
 import Pagination from '../components/Pagination';
 import SelectField from '../components/SelectField';
 import StatusBadge from '../components/StatusBadge';
 import {
-  atualizarStatusOS,
   criarOS,
   gerarLinkAprovacaoOS,
   getClientes,
@@ -53,6 +56,7 @@ export default function OrdensServico() {
   const [veiculos, setVeiculos] = useState<Veiculo[]>([]);
   const [pacotes, setPacotes] = useState<PacoteServico[]>([]);
   const [ordens, setOrdens] = useState<OrdemServico[]>([]);
+  const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(initialForm);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -112,7 +116,8 @@ export default function OrdensServico() {
           : null,
       });
       setForm(initialForm);
-      setFeedback({ type: 'success', text: 'Ordem de servico aberta com sucesso.' });
+      setShowForm(false);
+      setFeedback({ type: 'success', text: 'Ordem de serviço aberta com sucesso.' });
       await loadData();
     } catch (err) {
       setFeedback({
@@ -127,7 +132,7 @@ export default function OrdensServico() {
   async function handleStatusChange(ordem: OrdemServico, status: StatusOS) {
     try {
       setUpdatingId(ordem.id);
-      await atualizarStatusOS(ordem.id, status);
+      if (!await alterarStatusOrdem(ordem, status)) return;
       setApprovalLink(null);
       setCopyFeedback('');
       setFeedback({ type: 'success', text: 'Status da OS atualizado.' });
@@ -196,26 +201,56 @@ export default function OrdensServico() {
 
   return (
     <div className="page">
-      <section className="page-header">
-        <p className="eyebrow">Fluxo de Atendimento</p>
-        <h1>Ordens de Servico</h1>
-        <p>Abra OS vinculando cliente e veiculo, acompanhe as etapas e previsoes de entrega.</p>
-      </section>
-
-      {feedback && <div className={`feedback ${feedback.type}`}>{feedback.text}</div>}
-
-      <section className="content-panel">
-        <div className="section-heading">
-          <div>
-            <h2>Nova ordem</h2>
-            <p>Previsoes opcionais sao compartilhadas com o calendario.</p>
+      <WorkspaceBanner section="Atendimento" title="Ordens de serviço">
+        <button className="button banner-action" aria-expanded={showForm} onClick={() => setShowForm(!showForm)}>
+          {showForm ? 'Fechar formulário' : '+ Nova OS'}
+        </button>
+      </WorkspaceBanner>
+      {feedback && <div role="status" className={`feedback ${feedback.type}`}>{feedback.text}</div>}
+      {showForm && <section className="content-panel">
+        <h2>Abrir ordem de serviço</h2>
+        <form className="order-form" onSubmit={handleSubmit}>
+          <div className="order-fields">
+          <SearchableSelect id="os-cliente" label="Cliente" placeholder="Buscar por nome ou telefone"
+            value={form.cliente_id} options={clientes.map(item => ({ value: String(item.id), label: [item.nome, item.telefone].filter(Boolean).join(' · ') }))}
+            onChange={cliente_id => {
+              const vehicles = veiculos.filter(item => String(item.cliente_id) === cliente_id);
+              setForm(current => ({ ...current, cliente_id, veiculo_id: vehicles.length === 1 ? String(vehicles[0].id) : '' }));
+            }} required />
+          <SelectField
+            id="os-veiculo"
+            label="Veículo"
+            value={form.veiculo_id}
+            onChange={(event) =>
+              setForm((current) => ({ ...current, veiculo_id: event.target.value }))
+            }
+            disabled={!form.cliente_id}
+            required
+          >
+            <option value="">Selecione o veículo</option>
+            {veiculosDoCliente.map((veiculo) => (
+              <option key={veiculo.id} value={veiculo.id}>
+                {veiculo.placa} - {veiculo.modelo}
+              </option>
+            ))}
+          </SelectField>
+          <FormField
+            id="os-descricao"
+            label="Descrição do serviço"
+            textarea
+            value={form.descricao}
+            onChange={(event) =>
+              setForm((current) => ({ ...current, descricao: event.target.value }))
+            }
+          />
           </div>
-        </div>
-
-        <form className="form-grid" onSubmit={handleSubmit}>
+          {!loading && clientes.length === 0 && <Link className="form-link" to="/clientes">Cadastrar o primeiro cliente</Link>}
+          {form.cliente_id && !veiculosDoCliente.length && <Link className="form-link" to="/veiculos">Cadastrar veículo para este cliente</Link>}
+          <details className="optional-fields"><summary>Orçamento e agendamento <small>Opcional</small></summary>
+            <div className="form-grid">
           <SelectField
             id="os-pacote"
-            label="Pacote de servico (opcional)"
+            label="Pacote de serviço (opcional)"
             value={form.pacote_servico_id}
             onChange={(event) => {
               const pacoteId = event.target.value;
@@ -246,53 +281,9 @@ export default function OrdensServico() {
               setForm((current) => ({ ...current, valor_estimado: event.target.value }))
             }
           />
-          <SelectField
-            id="os-cliente"
-            label="Cliente"
-            value={form.cliente_id}
-            onChange={(event) =>
-              setForm((current) => ({
-                ...current,
-                cliente_id: event.target.value,
-                veiculo_id: '',
-              }))
-            }
-            required
-          >
-            <option value="">Selecione o cliente</option>
-            {clientes.map((cliente) => (
-              <option key={cliente.id} value={cliente.id}>{cliente.nome}</option>
-            ))}
-          </SelectField>
-          <SelectField
-            id="os-veiculo"
-            label="Veiculo"
-            value={form.veiculo_id}
-            onChange={(event) =>
-              setForm((current) => ({ ...current, veiculo_id: event.target.value }))
-            }
-            disabled={!form.cliente_id}
-            required
-          >
-            <option value="">Selecione o veiculo</option>
-            {veiculosDoCliente.map((veiculo) => (
-              <option key={veiculo.id} value={veiculo.id}>
-                {veiculo.placa} - {veiculo.modelo}
-              </option>
-            ))}
-          </SelectField>
-          <FormField
-            id="os-descricao"
-            label="Descricao inicial"
-            textarea
-            value={form.descricao}
-            onChange={(event) =>
-              setForm((current) => ({ ...current, descricao: event.target.value }))
-            }
-          />
           <FormField
             id="os-data-inicio"
-            label="Previsao de inicio"
+            label="Previsão de início"
             type="date"
             value={form.data_prevista_inicio}
             onChange={(event) =>
@@ -301,7 +292,7 @@ export default function OrdensServico() {
           />
           <FormField
             id="os-data-entrega"
-            label="Previsao de entrega"
+            label="Previsão de entrega"
             type="date"
             value={form.data_prevista_entrega}
             min={form.data_prevista_inicio || undefined}
@@ -320,16 +311,17 @@ export default function OrdensServico() {
               setForm((current) => ({ ...current, tempo_estimado_horas: event.target.value }))
             }
           />
-          <button className="button primary" type="submit" disabled={saving || clientes.length === 0}>
+          </div></details>
+          <button className="button primary" type="submit" disabled={saving || !form.veiculo_id}>
             {saving ? 'Abrindo...' : 'Abrir OS'}
           </button>
         </form>
-      </section>
+      </section>}
 
       <section className="content-panel">
         <div className="section-heading">
           <div>
-            <h2>Kanban de ordens ativas</h2>
+            <h2>Ordens em andamento</h2>
             <p>Ordens finalizadas ficam na lista abaixo; previsoes tambem aparecem no calendario.</p>
           </div>
           <span className="panel-count">
@@ -353,10 +345,10 @@ export default function OrdensServico() {
                   ) : (
                     column.ordens.map((ordem) => (
                       <article className={`order-card ${scheduleClass(ordem)}`} key={ordem.id}>
-                        <strong>{ordem.clientes?.nome ?? 'Cliente nao informado'}</strong>
+                        <strong>{ordem.clientes?.nome ?? 'Cliente não informado'}</strong>
                         <span>
                           {ordem.veiculos?.placa ?? 'Sem placa'} -{' '}
-                          {ordem.veiculos?.marca ?? ''} {ordem.veiculos?.modelo ?? 'Veiculo'}
+                          {ordem.veiculos?.marca ?? ''} {ordem.veiculos?.modelo ?? 'Veículo'}
                         </span>
                         {ordem.descricao && <p>{ordem.descricao}</p>}
                         <small>
@@ -436,9 +428,9 @@ export default function OrdensServico() {
             {finalizadasPaginadas.map((ordem) => (
               <article className="recent-item" key={ordem.id}>
                 <div>
-                  <strong>{ordem.clientes?.nome ?? 'Cliente nao informado'}</strong>
+                  <strong>{ordem.clientes?.nome ?? 'Cliente não informado'}</strong>
                   <span>
-                    {ordem.veiculos?.placa ?? 'Sem placa'} - {ordem.veiculos?.modelo ?? 'Veiculo'}
+                    {ordem.veiculos?.placa ?? 'Sem placa'} - {ordem.veiculos?.modelo ?? 'Veículo'}
                   </span>
                   <span>{ordem.descricao || 'Sem descricao'}</span>
                 </div>

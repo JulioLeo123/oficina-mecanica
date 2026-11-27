@@ -29,31 +29,22 @@ app.use(express.json());
 
 // Doc Swagger UI
 const swaggerUiOptions = {
-  customSiteTitle: 'API Oficina Mecânica — Docs',
-  customCss: `
-    .swagger-ui .topbar { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); }
-    .swagger-ui .topbar .download-url-wrapper { display: none; }
-    .swagger-ui .info .title { color: #e94560; }
-    .swagger-ui .info { margin: 30px 0; }
-    .swagger-ui .opblock.opblock-get .opblock-summary-method { background: #2196f3; }
-    .swagger-ui .opblock.opblock-post .opblock-summary-method { background: #4caf50; }
-    .swagger-ui .opblock.opblock-put .opblock-summary-method { background: #ff9800; }
-    .swagger-ui .opblock.opblock-patch .opblock-summary-method { background: #9c27b0; }
-    .swagger-ui .opblock.opblock-delete .opblock-summary-method { background: #f44336; }
-    .swagger-ui .btn.execute { background: #e94560; border-color: #e94560; }
-    .swagger-ui .btn.execute:hover { background: #c73652; border-color: #c73652; }
-  `,
-  customfavIcon: 'https://cdn.jsdelivr.net/npm/emoji-favicon-toolkit@1.0.0/dist/favicon.ico',
+  customSiteTitle: 'Oficina Pro · Documentação da API',
+  customCssUrl: './tema.css',
+  customfavIcon: './oficina-pro.svg',
   swaggerOptions: {
     defaultModelsExpandDepth: 1,
     defaultModelExpandDepth: 2,
     docExpansion: 'list',
+    deepLinking: true,
     filter: true,
-    showExtensions: true,
-    showCommonExtensions: true,
+    displayRequestDuration: true,
     tryItOutEnabled: true,
   },
 };
+app.get('/api-docs/openapi.json', (_req, res) => res.json(swaggerDefinition));
+app.get('/api-docs/tema.css', (_req, res) => res.sendFile('swagger/tema.css', { root: __dirname }));
+app.get('/api-docs/oficina-pro.svg', (_req, res) => res.sendFile('swagger/oficina-pro.svg', { root: __dirname }));
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDefinition, swaggerUiOptions));
 
 const supabase = createClient(
@@ -192,16 +183,20 @@ app.delete('/api/financeiro/:id', asyncRoute(async (req, res) => {
 app.use((error, _req, res, _next) => {
   console.error(error);
   const status = error.status
-    || (error.code === '23505' ? 409 : error.code === '23503' ? 400 : 500);
+    || (error.code === 'PT422' ? 422 : error.code === '23505' ? 409 : error.code === '23503' ? 400 : 500);
   res.status(status).json({ erro: error.message || 'Erro inesperado' });
 });
 
-const PORT = process.env.PORT || 3001;
-app.listen(PORT, () => {
-  console.log(`\n🔧  Oficina Mecânica — API REST`);
-  console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
-  console.log(`🚀  Servidor:    http://localhost:${PORT}`);
-  console.log(`📚  Swagger UI:  http://localhost:${PORT}/api-docs`);
-  console.log(`💚  Health:      http://localhost:${PORT}/api/health`);
-  console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`);
-});
+if (require.main === module) {
+  const PORT = process.env.PORT || 3001;
+  app.listen(PORT, () => {
+    console.log(`\n🔧  Oficina Mecânica — API REST`);
+    console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+    console.log(`🚀  Servidor:    http://localhost:${PORT}`);
+    console.log(`📚  Swagger UI:  http://localhost:${PORT}/api-docs`);
+    console.log(`💚  Health:      http://localhost:${PORT}/api/health`);
+    console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`);
+  });
+}
+
+module.exports = app;

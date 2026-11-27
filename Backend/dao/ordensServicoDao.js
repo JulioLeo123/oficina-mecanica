@@ -121,12 +121,13 @@ function createOrdensServicoDao(supabase) {
       );
     },
 
-    updateStatus(id, status) {
+    updateStatus(id, status, valorEstimado) {
       return execute(
         supabase
           .from('ordens_servico')
           .update({
             status,
+            ...(valorEstimado !== undefined && { valor_estimado: valorEstimado }),
             aprovacao_token_hash: null,
             aprovacao_expira_em: null,
           })

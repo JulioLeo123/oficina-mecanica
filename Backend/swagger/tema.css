@@ -1,0 +1,49 @@
+html { background: #f3f6f7; }
+.swagger-ui { color: #163449; }
+.swagger-ui .wrapper { max-width: 1160px; }
+.swagger-ui .topbar { background: #102d43; padding: 10px 0; }
+.swagger-ui .topbar-wrapper a.link { display: flex; align-items: center; min-height: 36px; gap: 10px; color: white; }
+.swagger-ui .topbar-wrapper a.link:before { content: ''; width: 36px; height: 36px; background: url('./oficina-pro.svg') center / contain no-repeat; }
+.swagger-ui .topbar-wrapper a.link:after { content: 'Oficina Pro'; font: 700 17px system-ui, sans-serif; }
+.swagger-ui .topbar-wrapper a.link svg, .swagger-ui .topbar-wrapper a.link img { display: none; }
+.swagger-ui .info { margin: 24px 0; padding: clamp(18px, 3vw, 36px); background: #fff; border-radius: 14px; border-top: 5px solid #d99c43; box-shadow: 0 4px 18px #112d4310; }
+.swagger-ui .info .title { color: #102d43; font-size: clamp(30px, 5vw, 42px); letter-spacing: -.035em; }
+.swagger-ui .info h2:not(.title) { font-size: 21px; color: #194c57; }
+.swagger-ui .info a { color: #176494; }
+html.dark-mode .swagger-ui .info { background: #252d32; }
+html.dark-mode .swagger-ui .info .title,
+html.dark-mode .swagger-ui .info h2:not(.title) { color: #edf3f5; }
+html.dark-mode .swagger-ui .info a { color: #8bd4ff; }
+.swagger-ui .info li { padding: 3px 0; line-height: 1.5; }
+.swagger-ui .info .renderedMarkdown > :last-child { margin-bottom: 0; }
+.swagger-ui .scheme-container { background: #e7f0ee; padding: 18px 0; box-shadow: none; }
+.swagger-ui .btn.authorize { color: #125b49; border-color: #28725e; }
+.swagger-ui .opblock-tag { color: #163449; font-size: 21px; margin-top: 14px; }
+.swagger-ui .opblock { border-radius: 8px; box-shadow: none; }
+.swagger-ui .btn.execute { background: #174765; border-color: #174765; }
+.swagger-ui .btn.execute:hover { background: #102d43; }
+.swagger-ui .filter .operation-filter-input { border-radius: 8px; padding: 12px; }
+@media (max-width: 680px) {
+  .swagger-ui .wrapper { padding: 0 12px; min-width: 0; }
+  .swagger-ui .info { overflow-wrap: anywhere; }
+  .swagger-ui .scheme-container .schemes { flex-wrap: wrap; gap: 12px; }
+  .swagger-ui .opblock-tag { flex-wrap: wrap; }
+  .swagger-ui .opblock .opblock-summary { flex-wrap: wrap; }
+  .swagger-ui .opblock .opblock-summary-path { overflow-wrap: anywhere; max-width: 100%; }
+}
+@media (max-width: 680px) {
+  .swagger-ui .schemes-server-container, .swagger-ui .servers > label,
+  .swagger-ui .servers select { min-width: 0; max-width: 100%; }
+  .swagger-ui .schemes-server-container { width: 100%; }
+  .swagger-ui .servers > label { display: block; }
+  .swagger-ui .scheme-container .servers select { width: 100%; margin: 0; min-width: 0; }
+  .swagger-ui .responses-wrapper, .swagger-ui .parameters-container,
+  .swagger-ui .model-example { max-width: 100%; overflow-x: auto; }
+  .swagger-ui .dialog-ux .modal-ux {
+    min-width: 0;
+    width: min(540px, calc(100% - 20px));
+    max-height: calc(100dvh - 20px);
+    overflow-y: auto;
+  }
+  .swagger-ui .dialog-ux .modal-ux-content input { min-width: 0; max-width: 100%; }
+}

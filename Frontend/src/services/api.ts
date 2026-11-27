@@ -12,7 +12,17 @@ import type {
 } from '../types';
 import { supabase } from './supabase';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3001/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? 'http://localhost:3001/api' : '/api');
+
+export class ApiRequestError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const { data: { session } } = supabase
@@ -32,7 +42,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const message = data?.erro ?? 'Nao foi possivel concluir a operacao.';
-    throw new Error(message);
+    throw new ApiRequestError(message, response.status);
   }
 
   return data as T;
@@ -151,10 +161,10 @@ export function atualizarOS(
   });
 }
 
-export function atualizarStatusOS(id: string | number, status: StatusOS) {
+export function atualizarStatusOS(id: string | number, status: StatusOS, valorEstimado?: number) {
   return request<OrdemServico>(`/ordens-servico/${encodeURIComponent(String(id))}/status`, {
     method: 'PATCH',
-    body: JSON.stringify({ status }),
+    body: JSON.stringify({ status, valor_estimado: valorEstimado }),
   });
 }
 

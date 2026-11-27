@@ -113,8 +113,15 @@ async function updateStatus(id, input) {
   const status = requiredText(body.status, 'status');
   if (!statusValidos.includes(status)) throw new ApiError('status inválido.');
 
+  let valor;
+  if (body.valor_estimado !== undefined) {
+    if (status !== 'finalizada' || typeof body.valor_estimado !== 'number') {
+      throw new ApiError('Informe um valor numérico somente ao finalizar a OS.');
+    }
+    valor = nonNegativeAmount(body.valor_estimado, 'valor_estimado');
+  }
   return requireFound(
-    getDao().updateStatus(validateId(id), status),
+    getDao().updateStatus(validateId(id), status, valor),
     'Ordem de serviço'
   );
 }

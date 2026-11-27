@@ -1,12 +1,12 @@
+import { alterarStatusOrdem } from '../utils/alterarStatusOrdem';
+import WorkspaceBanner from '../components/WorkspaceBanner';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import FormField from '../components/FormField';
 import SelectField from '../components/SelectField';
 import StatusBadge from '../components/StatusBadge';
 import {
   atualizarOS,
-  atualizarStatusOS,
   getOrdensServico,
-  getWeatherForecast,
 } from '../services/api';
 import { STATUS_OPTIONS, type Feedback, type OrdemServico, type StatusOS } from '../types';
 import { formatStatus } from '../utils/status';
@@ -77,10 +77,10 @@ function AppointmentCard({
     <article className={`schedule-card ${overdue ? 'overdue' : dueToday ? 'due-today' : ''}`}>
       <div className="schedule-card-heading">
         <div>
-          <strong>{ordem.clientes?.nome ?? 'Cliente nao informado'}</strong>
+          <strong>{ordem.clientes?.nome ?? 'Cliente não informado'}</strong>
           <div className="schedule-vehicle">
             {ordem.veiculos?.placa ?? 'Sem placa'} - {ordem.veiculos?.marca ?? ''}{' '}
-            {ordem.veiculos?.modelo ?? 'Veiculo'}
+            {ordem.veiculos?.modelo ?? 'Veículo'}
           </div>
         </div>
         <StatusBadge status={ordem.status} />
@@ -139,8 +139,6 @@ function AppointmentCard({
 
 export default function Calendario() {
   const [ordens, setOrdens] = useState<OrdemServico[]>([]);
-  const [weather, setWeather] = useState<Awaited<ReturnType<typeof getWeatherForecast>> | null>(null);
-  const [weatherError, setWeatherError] = useState('');
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [selectedDay, setSelectedDay] = useState(todayKey);
   const [statusFilter, setStatusFilter] = useState('');
@@ -164,14 +162,6 @@ export default function Calendario() {
 
   useEffect(() => {
     void Promise.resolve().then(loadOrders);
-  }, []);
-
-  useEffect(() => {
-    void getWeatherForecast()
-      .then(setWeather)
-      .catch((error: unknown) => {
-        setWeatherError(error instanceof Error ? error.message : 'Nao foi possivel carregar a previsao do tempo.');
-      });
   }, []);
 
   const visibleOrders = useMemo(() => {
@@ -220,7 +210,7 @@ export default function Calendario() {
 
   async function changeStatus(ordem: OrdemServico, status: StatusOS) {
     try {
-      await atualizarStatusOS(ordem.id, status);
+      if (!await alterarStatusOrdem(ordem, status)) return;
       setFeedback({ type: 'success', text: 'Status da OS atualizado.' });
       await loadOrders();
     } catch (error) {
@@ -233,55 +223,30 @@ export default function Calendario() {
 
   return (
     <div className="page">
-      <section className="page-header">
-        <p className="eyebrow">Agenda da oficina</p>
-        <h1>Calendario e Cronograma</h1>
-        <p>Consulte previsoes de inicio e entrega registradas nas ordens de servico.</p>
-      </section>
+      <WorkspaceBanner section="Agenda da oficina" title="Calendário">
+        <button type="button" className="button banner-action" onClick={() => {
+          setMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+          setSelectedDay(todayKey);
+        }}>Ir para hoje</button>
+      </WorkspaceBanner>
 
       {feedback && (
         <div className={`feedback ${feedback.type}`} role="status">{feedback.text}</div>
       )}
 
-      <section className="content-panel weather-panel">
-        <div className="section-heading">
-          <div>
-            <h2>Previsao do tempo</h2>
-            <p>{weather ? `${weather.location}, ${weather.country} · OpenWeather · proximos dias` : 'Clima da oficina'}</p>
-          </div>
-        </div>
-        {weatherError ? (
-          <div className="feedback error" role="status">{weatherError}</div>
-        ) : !weather ? (
-          <div className="state-box">Carregando previsao do tempo...</div>
-        ) : (
-          <div className="weather-forecast">
-            {weather.forecast
-              .filter((item) => item.local_at.includes('12:00:00'))
-              .slice(0, 5)
-              .map((item) => (
-                <article className="weather-day" key={item.at}>
-                  <strong>{new Date(item.local_at.replace(' ', 'T')).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}</strong>
-                  <span className="weather-temperature">{Math.round(item.temperature_c)} °C</span>
-                  <span>{item.description}</span>
-                  <small>Chuva: {item.precipitation_probability}%</small>
-                </article>
-              ))}
-          </div>
-        )}
-      </section>
+
 
       <section className="content-panel">
         <div className="section-heading">
           <div>
             <h2>Agenda mensal</h2>
-            <p>Os dias com pontos incluem inicio previsto ou entrega prevista.</p>
+            <p>Os dias marcados têm início ou entrega de OS.</p>
           </div>
           <div className="calendar-toolbar">
             <button
               type="button"
               className="pagination-button"
-              aria-label="Mes anterior"
+              aria-label="Mês anterior"
               onClick={() => navigateMonth(-1)}
             >
               Anterior
@@ -292,10 +257,10 @@ export default function Calendario() {
             <button
               type="button"
               className="pagination-button"
-              aria-label="Proximo mes"
+              aria-label="Próximo mês"
               onClick={() => navigateMonth(1)}
             >
-              Proximo
+              Próximo
             </button>
           </div>
         </div>

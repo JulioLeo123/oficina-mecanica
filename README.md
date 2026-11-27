@@ -9,6 +9,7 @@ Sistema web para organizar clientes, veiculos, ordens de servico, agenda e finan
 - Ordens de servico com validacao do vinculo cliente-veiculo, catalogo de pacotes demonstrativos, previsao de datas e duracao, Kanban e historico de finalizadas.
 - Link temporario para o cliente consultar, aprovar ou recusar um orcamento. O link expira em sete dias e so pode ser usado uma vez.
 - Calendario mensal ligado as previsoes das OS, filtros, atualizacao de status/data e previsao meteorologica opcional.
+- Ao finalizar uma OS, o banco registra o orçamento como cobrança pendente na data da conclusão. O total sem detalhamento não é contabilizado como mão de obra. OS gratuitas (valor zero) não geram cobrança. Lançamentos já existentes, inclusive pagos, são preservados. A regra vale para novas finalizações após a aplicação do schema no Supabase.
 - Financeiro para custos de conserto, mao de obra, valores cobrados e lancamentos avulsos. **O sistema nao controla estoque.**
 - Listas paginadas em lotes de ate 20 registros.
 - Swagger UI para explorar a API.

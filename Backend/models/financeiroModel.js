@@ -130,7 +130,7 @@ async function update(id, input) {
       throw new ApiError('Esta ordem de serviço já possui um lançamento financeiro.', 409);
     }
   }
-  return requireFound(getDao().update(lancamentoId, lancamento), 'Lançamento financeiro');
+  return requireFound(getDao().update(lancamentoId, { ...lancamento, valor_sem_detalhamento: 0 }), 'Lançamento financeiro');
 }
 
 async function updatePayment(id, input) {
